@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=RMChat
+GenericName=Multi-service Chat Client
+Comment=Every chat, mail and seller inbox in one window
+Exec=rmchat
+Icon=rmchat
+Terminal=false
+Categories=Network;InstantMessaging;Chat;
+Keywords=chat;zalo;messenger;gmail;shopee;email;message;
+StartupWMClass=rmchat
+StartupNotify=true

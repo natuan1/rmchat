@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<style>
+:root {
+  --fg:#e8e8ea; --dim:#9a9aa0; --dim2:#67676e;
+  --acc:#0a84ff; --acc-h:#2492ff; --badge:#ff453a; --green:#30d158; --danger:#ff453a;
+  --sheet:#242929; --sheet2:#2c3131; --sheet3:#373d3d;
+  --hover:rgba(255,255,255,.07); --active:rgba(255,255,255,.12);
+  --sep:rgba(255,255,255,.08); --line:rgba(255,255,255,.06);
+  --ctl:rgba(255,255,255,.06);
+}
+html[data-theme="light"] {
+  --fg:#1d1d1f; --dim:#71717a; --dim2:#aeaeb2;
+  --sheet:#f0f0f2; --sheet2:#e4e4e8; --sheet3:#d8d8dd;
+  --hover:rgba(0,0,0,.06); --active:rgba(0,0,0,.1);
+  --sep:rgba(0,0,0,.09); --line:rgba(0,0,0,.07); --ctl:rgba(0,0,0,.045);
+}
+* { margin:0; padding:0; box-sizing:border-box; -webkit-user-select:none; }
+html, body { width:100%; height:100%; overflow:hidden; background:transparent; }
+body { font:13px/1.4 -apple-system,"SF Pro Text",system-ui,sans-serif; color:var(--fg); -webkit-font-smoothing:antialiased; }
+svg.ic { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+svg.ic.fill { fill:currentColor; stroke:none; }
+::-webkit-scrollbar { width:7px; }
+::-webkit-scrollbar-thumb { background:rgba(127,127,135,.28); border-radius:4px; }
+
+/* ===== sheet ===== */
+.modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.42); display:flex; align-items:center; justify-content:center; z-index:20; }
+.modal { background:var(--sheet); border-radius:12px; padding:18px; overflow-y:auto; box-shadow:0 24px 80px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05); border:1px solid var(--line); }
+.modal h3 { font-size:15px; font-weight:600; margin-bottom:12px; }
+
+/* ===== picker ===== */
+#picker { width:min(696px,96vw); max-height:min(520px,94vh); padding:16px; display:flex; flex-direction:column; }
+#picker #svc-scroll { flex:1; min-height:0; }
+#picker .search { width:100%; background:var(--ctl); border:1px solid var(--sep); border-radius:8px; color:var(--fg); padding:7px 11px; font:inherit; font-size:12.5px; outline:none; margin-bottom:6px; -webkit-user-select:text; transition:border-color .12s, box-shadow .12s; }
+#picker .search:focus { border-color:var(--acc); box-shadow:0 0 0 3px rgba(10,132,255,.25); }
+#svc-scroll { max-height:348px; overflow-y:auto; padding:0 2px; }
+/* tiêu đề nhóm phải chiếm trọn một hàng, không thì nó rơi vào một ô của lưới */
+.cat-h { grid-column:1 / -1; font-size:11px; font-weight:600; color:var(--dim); margin:13px 4px 2px; }
+.cat-h:first-child { margin-top:2px; }
+#svc-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
+.tile { display:flex; align-items:center; gap:9px; height:46px; padding:0 11px; background:var(--ctl); border-radius:9px; cursor:pointer; border:1.5px solid transparent; transition:background .1s, border-color .1s; }
+.tile:hover { background:var(--hover); }
+.tile.sel { border-color:var(--acc); background:rgba(10,132,255,.14); }
+.tile img { width:28px; height:28px; border-radius:7px; flex:none; }
+.tile .fb { width:28px; height:28px; border-radius:7px; flex:none; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:600; }
+.tile span { font-size:12.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#custom-row { display:none; margin-top:10px; }
+#custom-row input { width:100%; background:var(--ctl); border:1px solid var(--sep); border-radius:8px; color:var(--fg); padding:7px 11px; font:inherit; outline:none; -webkit-user-select:text; transition:border-color .12s, box-shadow .12s; }
+#custom-row input:focus { border-color:var(--acc); box-shadow:0 0 0 3px rgba(10,132,255,.25); }
+
+/* ===== nút ===== */
+.modal-actions, .sheet-actions { display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
+.sheet-actions { justify-content:flex-end; }
+.modal-actions button, .sheet-actions button, #lockbg button {
+  display:inline-flex; align-items:center; gap:6px;
+  background:var(--sheet3); color:var(--fg); border:none; border-radius:8px;
+  padding:6.5px 14px; font:500 12.5px -apple-system,inherit; cursor:pointer; transition:background .1s;
+}
+.modal-actions button:hover, .sheet-actions button:hover, #lockbg button:hover { background:var(--sheet2); filter:brightness(1.18); }
+#lockbg button { background:var(--acc); color:#fff; font-weight:600; padding:7px 22px; }
+#lockbg button:hover { background:var(--acc-h); filter:none; }
+#lockbg h2 { font-size:15px; font-weight:600; }
+.modal-actions .primary, .sheet-actions .primary { background:var(--acc); color:#fff; font-weight:600; }
+.modal-actions .primary:hover, .sheet-actions .primary:hover { background:var(--acc-h); filter:none; }
+.modal-actions .primary:disabled, .sheet-actions .primary:disabled { opacity:.4; cursor:default; }
+.modal-actions .danger { background:transparent; color:var(--danger); font-weight:500; }
+.modal-actions .danger:hover { background:rgba(255,69,58,.14); filter:none; }
+
+/* ===== tabs (lưới đều 2 hàng, không để hàng dưới kéo dãn lệch) ===== */
+.tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:2px; margin-bottom:14px; background:rgba(120,120,128,.16); border-radius:9px; padding:2px; }
+.tabs button { padding:5px 4px; border-radius:7px; border:none; background:transparent; color:var(--dim); cursor:pointer; font:500 12px -apple-system,inherit; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:background .1s, color .1s; }
+.tabs button:hover { color:var(--fg); }
+.tabs button.on { background:var(--active); color:var(--fg); font-weight:600; }
+
+/* ===== segmented (thay radio/select) ===== */
+.seg { display:flex; gap:2px; background:rgba(120,120,128,.16); border-radius:8px; padding:2px; flex:none; }
+.seg button { flex:1; padding:4px 12px; border-radius:6px; border:none; background:transparent; color:var(--dim); cursor:pointer; font:500 12px -apple-system,inherit; white-space:nowrap; }
+.seg button.on { background:var(--active); color:var(--fg); font-weight:600; }
+
+/* ===== bảng cài đặt: cột mục bên trái + nội dung bên phải ===== */
+.prefs { width:min(900px,95vw); height:min(660px,94vh); padding:0; display:flex; overflow:hidden; }
+.prefs-side { width:208px; flex:none; background:rgba(0,0,0,.17); border-right:1px solid var(--sep); padding:42px 8px 10px; overflow-y:auto; }
+html[data-theme="light"] .prefs-side { background:rgba(0,0,0,.035); }
+.prefs-side button { display:flex; align-items:center; gap:10px; width:100%; height:32px; padding:0 9px; margin-bottom:2px; border:none; background:transparent; color:var(--fg); border-radius:7px; cursor:pointer; font:400 13px -apple-system,inherit; text-align:left; transition:background .1s; }
+.prefs-side button:hover { background:var(--hover); }
+.prefs-side button.on { background:rgba(10,132,255,.18); color:var(--acc); }
+.prefs-side svg.ic { width:15px; height:15px; opacity:.9; }
+.prefs-main { flex:1; min-width:0; overflow-y:auto; padding:38px 26px 28px; }
+.prefs h1 { font-size:25px; font-weight:700; letter-spacing:-.4px; margin-bottom:5px; }
+.lead { font-size:12.5px; color:var(--dim); line-height:1.5; margin-bottom:4px; }
+.cap { font-size:11.5px; color:var(--dim); margin:18px 3px 6px; }
+.card { background:var(--sheet2); border-radius:10px; overflow:hidden; border:1px solid var(--line); margin-top:12px; }
+.r { display:flex; align-items:center; gap:14px; padding:9px 14px; min-height:42px; }
+.r + .r { border-top:1px solid var(--sep); }
+.r .t { flex:1; min-width:0; font-size:13px; }
+.r .h { font-size:11.5px; color:var(--dim); line-height:1.45; margin-top:2.5px; }
+.note { font-size:11.5px; color:var(--dim); line-height:1.55; margin:11px 3px 0; }
+.btn-s { background:var(--sheet3); color:var(--fg); border:none; border-radius:7px; padding:5px 12px; font:500 12px -apple-system,inherit; cursor:pointer; flex:none; white-space:nowrap; }
+.btn-s:hover { filter:brightness(1.22); }
+.btn-s.danger { background:transparent; color:var(--danger); }
+.btn-s.danger:hover { background:rgba(255,69,58,.14); filter:none; }
+.val { font-size:12.5px; color:var(--dim); flex:none; font-variant-numeric:tabular-nums; }
+.num { width:64px; text-align:center; flex:none; }
+.kbd2 { font:11.5px ui-monospace,monospace; background:var(--ctl); border-radius:5px; padding:3px 8px; color:var(--dim); flex:none; }
+.hero { text-align:center; padding:26px 20px; }
+.hero .ring { width:54px; height:54px; border-radius:50%; background:rgba(10,132,255,.16); color:var(--acc); display:flex; align-items:center; justify-content:center; margin:0 auto 11px; }
+.hero .ring svg.ic { width:24px; height:24px; }
+.hero h4 { font-size:15px; font-weight:600; margin-bottom:5px; }
+.hero p { font-size:12px; color:var(--dim); line-height:1.5; max-width:330px; margin:0 auto; }
+
+/* ===== sheet workspace ===== */
+.ws-sheet { width:min(540px,94vw); max-height:90vh; padding:20px; }
+.ws-sheet .card { margin-top:12px; }
+.ws-sheet .lead { margin-bottom:0; }
+
+/* ===== sheet tài khoản ===== */
+.acct { width:min(620px,94vw); max-height:92vh; padding:0; display:flex; flex-direction:column; overflow:hidden; }
+.acct-head { display:flex; align-items:center; gap:13px; padding:18px 20px 15px; border-bottom:1px solid var(--sep); flex:none; }
+.acct-head .h { font-size:11.5px; color:var(--dim); }
+.acct-body { overflow-y:auto; padding:4px 20px 20px; }
+.acct-body .card:first-of-type { margin-top:14px; }
+.acct-body textarea { width:100%; height:76px; background:transparent; border:none; padding:0; }
+.acct-body textarea:focus { box-shadow:none; }
+
+/* ===== fields ===== */
+.settings { width:440px; max-height:82vh; }
+/* min-height: sheet không nhảy kích thước khi đổi tab */
+.pane { display:none; } .pane.on { display:block; min-height:206px; }
+.field { display:flex; align-items:center; justify-content:space-between; padding:9px 0; gap:12px; border-bottom:1px solid var(--sep); }
+.field:last-child { border-bottom:none; }
+.field label { flex:1; min-width:0; }
+/* .field label đè flex:none của .switch → công tắc bị kéo dài hết hàng */
+.field label.switch { flex:none; }
+.field .hint { font-size:11px; color:var(--dim); margin-top:2.5px; line-height:1.45; }
+input[type=text], input[type=password], input[type=number], textarea {
+  background:var(--ctl); color:var(--fg); border:1px solid var(--sep); border-radius:8px;
+  padding:6px 10px; font:inherit; font-size:12.5px; outline:none; -webkit-user-select:text;
+  transition:border-color .12s, box-shadow .12s;
+}
+input[type=text]:focus, input[type=password]:focus, input[type=number]:focus, textarea:focus { border-color:var(--acc); box-shadow:0 0 0 3px rgba(10,132,255,.25); }
+textarea { width:100%; height:80px; font:12px ui-monospace,monospace; resize:vertical; }
+
+/* ===== switch macOS ===== */
+.switch { position:relative; width:40px; height:24px; flex:none; display:inline-block; }
+.switch input { display:none; }
+.switch span { position:absolute; inset:0; background:rgba(120,120,128,.32); border-radius:12px; transition:.18s; }
+.switch span::after { content:''; position:absolute; top:2px; left:2px; width:20px; height:20px; border-radius:50%; background:#fff; transition:.18s cubic-bezier(.3,.9,.4,1.2); box-shadow:0 1.5px 4px rgba(0,0,0,.35); }
+.switch input:checked + span { background:var(--green); }
+.switch input:checked + span::after { left:18px; }
+.switch:active span::after { width:22px; }
+
+/* ===== swatches ===== */
+.swatches { display:flex; gap:7px; }
+.sw { width:21px; height:21px; border-radius:50%; cursor:pointer; border:2px solid transparent; box-shadow:inset 0 1px 2px rgba(0,0,0,.25); transition:transform .1s; }
+.sw:hover { transform:scale(1.12); }
+.sw.on { border-color:var(--fg); transform:scale(1.08); }
+
+/* ===== inbox ===== */
+.inbox-item { display:flex; gap:9px; padding:9px 8px; margin:1px -8px; border-radius:8px; cursor:pointer; align-items:flex-start; }
+.inbox-item:hover { background:var(--hover); }
+.inbox-av { width:30px; height:30px; border-radius:50%; color:#fff; font-weight:700; font-size:13px; display:flex; align-items:center; justify-content:center; flex:none; margin-top:1px; }
+.inbox-main { flex:1; min-width:0; }
+.inbox-top { display:flex; gap:8px; align-items:baseline; }
+.inbox-sender { font-weight:600; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12.5px; }
+.inbox-time { font-size:10.5px; color:var(--dim); flex:none; }
+.inbox-body { font-size:12px; color:var(--dim); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.inbox-meta { display:flex; align-items:center; gap:6px; margin-top:3px; }
+.inbox-chip { font-size:10px; background:var(--ctl); border-radius:5px; padding:1.5px 7px; color:var(--dim); flex:none; }
+
+/* ===== khoá / welcome / dialog ===== */
+#lockbg { position:fixed; inset:0; color:#f2f2f4; background:rgba(18,20,20,.9); -webkit-backdrop-filter:blur(30px); backdrop-filter:blur(30px); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; }
+#lockbg .big { width:68px; height:68px; border-radius:18px; background:linear-gradient(160deg,#333939,#262b2b); display:flex; align-items:center; justify-content:center; color:var(--dim); }
+#lockbg .big svg.ic { width:30px; height:30px; }
+#lockbg input { width:224px; text-align:center; background:rgba(255,255,255,.08); color:#f2f2f4; border:1px solid rgba(255,255,255,.16); }
+#lockbg input::placeholder { color:rgba(242,242,244,.5); }
+#lockbg .err { color:var(--danger); font-size:12px; min-height:16px; }
+.wlogo { width:58px; height:58px; border-radius:15px; background:linear-gradient(150deg,#0a84ff,#5e5ce6); color:#fff; display:flex; align-items:center; justify-content:center; margin:0 auto 12px; box-shadow:0 8px 24px rgba(10,132,255,.3); }
+.wlogo svg.ic { width:28px; height:28px; stroke-width:1.5; }
+.wdots { display:flex; gap:6px; justify-content:center; margin-bottom:14px; }
+.wdots i { width:6px; height:6px; border-radius:50%; background:rgba(127,127,135,.4); }
+.wdots i.on { background:var(--acc); }
+.wtile { grid-column:span 1; }
+.rm-dialog-bg { position:fixed; inset:0; background:rgba(0,0,0,.5); display:flex; align-items:center; justify-content:center; z-index:99; }
+.rm-dialog { background:var(--sheet); border-radius:12px; padding:16px; width:320px; box-shadow:0 24px 80px rgba(0,0,0,.6); border:1px solid var(--line); }
+.rm-dialog p { font-size:12.5px; line-height:1.55; margin-bottom:12px; }
+.rm-dialog .rm-in { width:100%; margin-bottom:6px; }
+.krow { display:flex; justify-content:space-between; align-items:center; padding:6px 0; font-size:12px; }
+.krow span:first-child { color:var(--dim); }
+.kbd { font:11px ui-monospace,monospace; background:var(--ctl); border-radius:5px; padding:2px 7px; color:var(--dim); }
+#empty { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; height:100vh; text-align:center; padding:30px; }
+#empty .big { width:64px; height:64px; border-radius:17px; background:linear-gradient(160deg,#333939,#262b2b); display:flex; align-items:center; justify-content:center; color:var(--dim); }
+#empty .big svg.ic { width:30px; height:30px; }
+#empty h2 { font-size:17px; font-weight:600; }
+#empty p { font-size:12.5px; color:var(--dim); max-width:400px; line-height:1.55; }
+/* .primary chỉ được tạo kiểu trong .modal-actions/.sheet-actions, nút này lại
+   nằm thẳng trong #empty nên rơi về nút mặc định của trình duyệt: bé tí
+   (76x18) dù là hành động chính của cả màn hình. */
+#empty .primary {
+  margin-top:6px; height:38px; padding:0 22px;
+  background:var(--acc); color:#fff; border:none; border-radius:10px;
+  font:600 13.5px -apple-system,inherit; cursor:pointer;
+  box-shadow:0 2px 12px rgba(10,132,255,.32); transition:background .12s;
+}
+#empty .primary:hover { background:var(--acc-h); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+'use strict';
+const PARAMS = new URLSearchParams(location.search);
+const KIND = PARAMS.get('kind') || '';
+const ARG = PARAMS.get('id') ? +PARAMS.get('id') : null;
+function resolveTheme() {
+  const a = (S && S.settings && S.settings.appearance) || 'system';
+  if (a === 'light' || a === 'dark') return a;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+function applyTheme() { document.documentElement.dataset.theme = resolveTheme(); }
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (((S||{}).settings||{}).appearance === 'system') applyTheme(); });
+// WKWebView/WebKitGTK: webkit.messageHandlers.ipc; WebView2 không có nó mà chỉ có
+// window.ipc (wry định nghĩa → chrome.webview.postMessage). Trước đây chỉ gọi
+// nhánh đầu nên trên Windows mọi tin nhắn rơi im trong catch.
+const post = m => { const s = JSON.stringify(m); try { const h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.ipc; if (h) h.postMessage(s); else window.ipc.postMessage(s); } catch (e) {} };
+// Không đặt tên `close`: trình xử lý onclick inline tra window.close trước biến
+// toàn cục, nên nút sẽ gọi nhầm window.dismiss().
+const dismiss = () => post({ cmd: 'modal-close' });
+window.dismiss = dismiss;
+// Nền tảng do Rust chèn (webviews::PLATFORM_JS): chữ và phím tắt theo hệ điều hành.
+const IS_MAC = !window.RM_PLATFORM || window.RM_PLATFORM === 'macos';
+const T = (mac, other) => IS_MAC ? mac : other;
+const K = s => IS_MAC ? s : s.replace(/⇧⌘/g, 'Ctrl+Shift+').replace(/⌘/g, 'Ctrl+').replace(/−/g, '-');
+let S = { workspaces: [], currentWorkspace: 1, accounts: [], activeAccount: null, settings: {}, services: [], version: '', collapsed: true };
+let INBOX = [];
+let PICKED = null;
+applyTheme();
+
+const SERVICE_META = {
+  zalo:'#0068ff','zalo-oa':'#0068ff',messenger:'#0084ff',facebook:'#1877f2',instagram:'#d6249f',
+  whatsapp:'#25d366',telegram:'#2aabee',discord:'#5865f2',gmail:'#ea4335',calendar:'#4285f4',
+  lark:'#3370ff',slack:'#4a154b',teams:'#6264a7',outlook:'#0078d4',linkedin:'#0a66c2',
+  threads:'#111',tiktok:'#111','tiktok-shop':'#fe2c55','shopee-seller':'#ee4d2d',
+  'lazada-seller':'#0f146d','meta-business':'#0064e0',pancake:'#1a73e8',x:'#111',youtube:'#ff0000',custom:'#8e8e93'
+};
+const GROUPS = [
+  { name: 'Nhắn tin', ids: ['zalo','zalo-oa','messenger','instagram','whatsapp','telegram','discord'] },
+  { name: 'Email & Lịch', ids: ['gmail','calendar','outlook'] },
+  { name: 'Công việc', ids: ['slack','teams','lark','meta-business','pancake','linkedin'] },
+  { name: 'Xã hội & Bán hàng', ids: ['facebook','threads','tiktok','tiktok-shop','shopee-seller','lazada-seller','x','youtube'] },
+  { name: 'Khác', ids: ['custom'] },
+];
+const I = {
+  lock: '<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+  chat: '<svg class="ic" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+  refresh: '<svg class="ic" viewBox="0 0 24 24"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
+  trash: '<svg class="ic" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>',
+  logout: '<svg class="ic" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>',
+  bell2: '<svg class="ic" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>',
+  bell: '<svg class="ic" viewBox="0 0 24 24" style="width:30px;height:30px"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>',
+  moon: '<svg class="ic" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+  sun: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg>',
+  monitor: '<svg class="ic" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
+  sliders: '<svg class="ic" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
+  clock: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  shield: '<svg class="ic" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.4 8.2-8 9-4.6-.8-8-4-8-9V6z"/></svg>',
+  drive: '<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>',
+  keyboard: '<svg class="ic" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M9 13h6M8 16h8"/></svg>',
+  info: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
+};
+const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Tương đối: gốc là rmui://app (macOS/Linux) hoặc http://rmui.app (WebView2
+// không có scheme tuỳ biến, wry đổi sang http). Viết cứng rmui:// là mất icon trên Windows.
+const iconUrl = s => `/icon/${s}.png`;
+const hasIcon = s => s !== 'custom';
+function segInit(id, val) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.querySelectorAll('button').forEach(b => {
+    b.classList.toggle('on', b.dataset.v === val);
+    b.onclick = () => { el.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on'); };
+  });
+}
+const segVal = id => { const b = document.querySelector('#' + id + ' button.on'); return b ? b.dataset.v : 'system'; };
+const colorOf = a => a.color || SERVICE_META[a.service] || '#8e8e93';
+
+// ==== đổi trạng thái từ Rust ====
+// Sheet chỉ được vẽ sau khi có state thật; vẽ sớm thì mọi ô đều rỗng và bấm
+// "Lưu" sẽ ghi đè cài đặt thật bằng undefined.
+let booted = false;
+function bootOnce() {
+  if (booted) return;
+  booted = true;
+  boot();
+}
+let gotState = false;
+window.rmUpdate = s => {
+  S = s;
+  applyTheme();
+  const first = !gotState;
+  gotState = true;
+  if (!booted) { bootOnce(); return; }
+  // Sheet đã vẽ bằng state rỗng (rmUpdate tới muộn hơn 1.5s): vẽ lại một lần
+  // bằng state thật, không thì Cài đặt hiện toàn giá trị mặc định.
+  if (first && (KIND === 'settings' || KIND === 'account' || KIND === 'welcome')) { boot(); return; }
+  if (KIND === 'picker') { const q = document.getElementById('svc-search'); renderGrid(q ? q.value : ''); }
+  if (KIND === 'workspace') {
+    // Đang gõ tên workspace mới thì không vẽ lại (mất chữ đang gõ).
+    const n = document.getElementById('ws-name');
+    if (!(n && (n === document.activeElement || n.value))) renderWs();
+  }
+};
+window.rmInbox = entries => { INBOX = entries; if (KIND === 'inbox') renderInbox(); };
+window.rmStorage = c => {
+  const el = document.getElementById('st-total'); if (el) el.textContent = c[0].toLocaleString('vi-VN');
+  const el2 = document.getElementById('st-read'); if (el2) el2.textContent = c[1].toLocaleString('vi-VN');
+};
+window.rmShowWhatsNew = hist => {
+  if (KIND !== 'whatsnew') return;
+  const list = (hist && (hist.releases || hist)) || [];
+  const r = Array.isArray(list) ? list[0] : null;
+  // Không có ghi chú phát hành thì đóng hẳn: để nguyên sẽ là một lớp phủ trong
+  // suốt nuốt hết cú bấm của cả cửa sổ.
+  if (!r) { post({ cmd: 'whatnew-seen' }); dismiss(); return; }
+  const notes = (r.notes && r.notes.vi) || [];
+  document.getElementById('root').innerHTML = `<div class="modal-bg open"><div class="modal settings">
+    <h3>Có gì mới trong RMChat ${esc(r.version)}</h3>
+    ${notes.map(n => `<p style="font-size:12.5px;margin:9px 0;line-height:1.6;color:var(--dim)">${esc(n)}</p>`).join('')}
+    <div class="sheet-actions"><button class="primary" id="wn-ok">Đã hiểu</button></div></div></div>`;
+  document.getElementById('wn-ok').onclick = dismiss;
+  post({ cmd: 'whatnew-seen' });
+};
+window.rmLock = () => { if (KIND !== 'lock') return; document.getElementById('lockpw').focus(); };
+window.rmUnlockResult = ok => {
+  if (ok) { dismiss(); }
+  else { const e2 = document.getElementById('lock-err'); if (e2) e2.textContent = 'Sai mật khẩu'; }
+};
+
+// ==== render theo kind ====
+function boot() {
+  const root = document.getElementById('root');
+  if (KIND === 'picker') {
+    root.innerHTML = `<div class="modal-bg open"><div class="modal" id="picker">
+      <h3>Thêm dịch vụ</h3>
+      <input class="search" id="svc-search" placeholder="Tìm dịch vụ hoặc dán địa chỉ web…">
+      <div id="svc-scroll"><div id="svc-grid"></div></div>
+      <div id="custom-row"><input type="text" id="custom-url" placeholder="https://…"></div>
+      <div class="sheet-actions"><button id="pc">Huỷ</button><button class="primary" id="pa" disabled>Thêm</button></div>
+    </div></div>`;
+    renderGrid('');
+    document.getElementById('svc-search').addEventListener('input', e => {
+      const v = e.target.value.trim();
+      if (/^https?:\/\//.test(v)) {
+        document.getElementById('custom-row').style.display = 'block';
+        document.getElementById('custom-url').value = v;
+        PICKED = { service: 'custom', url: v };
+        document.getElementById('pa').disabled = false;
+        renderGrid('');
+      } else {
+        document.getElementById('custom-row').style.display = 'none';
+        if (PICKED && PICKED.service === 'custom') { PICKED = null; document.getElementById('pa').disabled = true; }
+        renderGrid(v);
+      }
+    });
+    document.getElementById('svc-grid').addEventListener('click', e => {
+      const t = e.target.closest('.tile'); if (!t) return;
+      document.querySelectorAll('.tile').forEach(x => x.classList.remove('sel'));
+      t.classList.add('sel');
+      PICKED = { service: t.dataset.id === 'custom' ? 'custom' : t.dataset.id, url: '' };
+      if (PICKED.service === 'custom') { document.getElementById('custom-row').style.display = 'block'; document.getElementById('custom-url').focus(); }
+      document.getElementById('pa').disabled = false;
+    });
+    document.getElementById('pa').addEventListener('click', () => {
+      if (!PICKED) return;
+      if (PICKED.service === 'custom') {
+        const u = document.getElementById('custom-url').value.trim();
+        if (!/^https?:\/\//.test(u)) { document.getElementById('custom-url').focus(); return; }
+        post({ cmd: 'add-account', service: 'custom', url: u });
+      } else post({ cmd: 'add-account', service: PICKED.service });
+      dismiss();
+    });
+    document.getElementById('pc').addEventListener('click', dismiss);
+    document.getElementById('svc-search').focus();
+  } else if (KIND === 'empty') {
+    root.innerHTML = `<div id="empty">
+      <div class="big">${I.chat}</div><h2>Chưa có tài khoản nào</h2>
+      <p>Thêm Zalo, Messenger, Instagram, Discord hoặc bất kỳ trang chat nào bằng địa chỉ web của nó.</p>
+      <button class="primary" onclick="post({cmd:'open-picker'})">Thêm dịch vụ</button></div>`;
+  } else if (KIND === 'settings') {
+    root.innerHTML = `<div class="modal-bg open"><div class="modal prefs" id="gen-modal"></div></div>`;
+    openGenModal();
+  } else if (KIND === 'inbox') {
+    root.innerHTML = `<div class="modal-bg open"><div class="modal settings" id="inbox-modal"></div></div>`;
+    post({ cmd: 'inbox-request', limit: 60 });
+  } else if (KIND === 'lock') {
+    root.innerHTML = `<div id="lockbg"><div class="big">${I.lock}</div><h2 style="font-size:15px">RMChat đang khoá</h2>
+      <input type="password" id="lockpw" placeholder="Mật khẩu"><button id="unlock">Mở khoá</button>
+      <div class="err" id="lock-err"></div></div>`;
+    const tryUnlock = () => post({ cmd: 'unlock-check', password: document.getElementById('lockpw').value });
+    document.getElementById('unlock').addEventListener('click', tryUnlock);
+    document.getElementById('lockpw').addEventListener('keydown', e => { if (e.key === 'Enter') tryUnlock(); });
+    setTimeout(() => document.getElementById('lockpw').focus(), 100);
+  } else if (KIND === 'workspace') {
+    root.innerHTML = `<div class="modal-bg open"><div class="modal ws-sheet" id="ws-modal"></div></div>`;
+    renderWs();
+  } else if (KIND === 'welcome') {
+    let step = 1;
+    const picked = new Set(['zalo']);
+    root.innerHTML = `<div class="modal-bg open" style="background:transparent"><div class="modal settings" id="welcome-modal" style="width:560px"></div></div>`;
+    const render = () => {
+      const m = document.getElementById('welcome-modal');
+      if (step === 1) {
+        m.innerHTML = `<div class="wlogo">${I.chat}</div><div class="wdots"><i class="on"></i><i></i><i></i></div><h3 style="text-align:center;font-size:17px;margin-bottom:8px">Chào mừng đến với RMChat</h3>
+          <p style="font-size:12.5px;color:var(--dim);line-height:1.6">Mọi cuộc trò chuyện trong một cửa sổ, nhẹ và riêng tư. Tin nhắn không rời khỏi máy của bạn — RMChat chỉ hiển thị web app của từng dịch vụ.</p>
+          <div class="field"><label>Mỗi tài khoản một phiên riêng<div class="hint">Hai tài khoản Zalo, tài khoản cá nhân và gian hàng, nằm cạnh nhau không lẫn tin.</div></label></div>
+          <div class="field"><label>Dịch vụ rảnh thì ngủ<div class="hint">Tiết kiệm bộ nhớ. Tài khoản ngủ không nhận thông báo; bạn chọn tài khoản nào luôn thức.</div></label></div>
+          <div class="modal-actions"><div style="flex:1"></div><button class="primary" id="w-next">Bắt đầu</button></div>`;
+        document.getElementById('w-next').onclick = () => { step = 2; render(); };
+      } else if (step === 2) {
+        const top = ['zalo','zalo-oa','messenger','instagram','whatsapp','telegram','discord','gmail','slack','teams'];
+        m.innerHTML = `<div class="wdots"><i></i><i class="on"></i><i></i></div><h3 style="text-align:center;font-size:16px;margin-bottom:10px">Bạn dùng dịch vụ nào?</h3>
+          <p style="font-size:12px;color:var(--dim);margin-bottom:10px">Chọn để thêm ngay. Có thể thêm tài khoản thứ hai của cùng dịch vụ sau.</p>
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px" id="w-grid">
+            ${top.map(id => { const svc = S.services.find(x => x.id === id); if (!svc) return '';
+              const icon = hasIcon(id) ? `<img src="${iconUrl(id)}" style="width:26px;height:26px;border-radius:7px">` : `<div style="width:26px;height:26px;border-radius:7px;background:#8e8e93;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600">?</div>`;
+              return `<div class="tile ${picked.has(id) ? 'sel' : ''}" data-id="${id}">${icon}<span>${esc(svc.name)}</span></div>`; }).join('')}
+          </div>
+          <div class="modal-actions"><button id="w-back">Quay lại</button><div style="flex:1"></div><button class="primary" id="w-next">Tiếp tục</button></div>`;
+        m.querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => {
+          const id = t.dataset.id;
+          if (picked.has(id)) picked.delete(id); else picked.add(id);
+          t.classList.toggle('sel', picked.has(id));
+        }));
+        document.getElementById('w-back').onclick = () => { step = 1; render(); };
+        document.getElementById('w-next').onclick = () => { step = 3; render(); };
+      } else {
+        m.innerHTML = `<div class="wdots"><i></i><i></i><i class="on"></i></div><h3 style="text-align:center;font-size:16px;margin-bottom:10px">Cần biết trước</h3>
+          <div class="field"><label>Tài khoản ngủ không nhận thông báo<div class="hint">Đặt tài khoản quan trọng ở chế độ "Luôn thức".</div></label></div>
+          <div class="field"><label>Messenger và Instagram trên web không tự phát thông báo<div class="hint">RMChat ước lượng tin mới qua âm báo, tiêu đề và danh sách hội thoại.</div></label></div>
+          <div class="field"><label>Chia sẻ màn hình khi gọi video không có sẵn<div class="hint">Một số cuộc gọi cần trình duyệt.</div></label></div>
+          <div class="field"><label>Zalo Web không hiện tin cũ trừ khi điện thoại đã đồng bộ</div></div>
+          <div class="modal-actions"><button id="w-back">Quay lại</button><div style="flex:1"></div><button class="primary" id="w-done">Bắt đầu dùng RMChat</button></div>`;
+        document.getElementById('w-back').onclick = () => { step = 2; render(); };
+        document.getElementById('w-done').onclick = () => {
+          // welcome-done gửi ngay, cùng kênh ipc nên vẫn tới sau các add-account.
+          // Trước đây hẹn 200ms sau dismiss(): sheet bị huỷ trước khi kịp gửi →
+          // welcome_done không bao giờ được lưu, lần mở sau lại hiện onboarding
+          // và thêm trùng tài khoản.
+          for (const id of picked) post({ cmd: 'add-account', service: id });
+          post({ cmd: 'welcome-done' });
+        };
+      }
+    };
+    render();
+  } else if (KIND === 'account') {
+    if (ARG !== null) openAcctModal(ARG);
+  } else if (KIND === 'whatsnew') {
+    post({ cmd: 'whatsnew-ready' });
+  }
+  // bấm nền để đóng (trừ empty/lock, và onboarding — bấm hụt ra ngoài là mất
+  // luôn bước chọn dịch vụ)
+  root.addEventListener('click', e => {
+    if (KIND !== 'empty' && KIND !== 'lock' && KIND !== 'welcome' && e.target.classList.contains('modal-bg')) dismiss();
+  });
+}
+
+function tileHtml(svc) {
+  const icon = hasIcon(svc.id) ? `<img src="${iconUrl(svc.id)}">` : `<div style="width:28px;height:28px;border-radius:7px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;background:${SERVICE_META[svc.id]||'#8e8e93'}">?</div>`;
+  return `<div class="tile" data-id="${svc.id}">${icon}<span>${esc(svc.name)}</span></div>`;
+}
+function renderGrid(q) {
+  const grid = document.getElementById('svc-grid');
+  if (!grid) return;
+  q = (q || '').trim().toLowerCase();
+  let html = '';
+  for (const g of GROUPS) {
+    const ids = g.ids.filter(id => {
+      const svc = S.services.find(x => x.id === id);
+      return svc && (!q || svc.name.toLowerCase().includes(q) || id.includes(q));
+    });
+    if (!ids.length) continue;
+    html += `<div class="cat-h">${esc(g.name)}</div>`;
+    for (const id of ids) html += tileHtml(S.services.find(x => x.id === id));
+  }
+  grid.innerHTML = html || '<div style="color:var(--dim);font-size:12px;padding:8px">Không có dịch vụ khớp. Dán địa chỉ web ở ô tìm kiếm.</div>';
+  // Vẽ lại (state đổi, gõ tìm) không được làm mất ô đang chọn.
+  if (PICKED) { const t = grid.querySelector(`.tile[data-id="${PICKED.service}"]`); if (t) t.classList.add('sel'); }
+  post({ type: 'debug-tiles', n: document.querySelectorAll('.tile').length, services: S.services.length });
+}
+
+// ==== bảng cài đặt (cột mục + thẻ nội dung, lưu ngay khi đổi) ====
+const PALETTE = ['#0068ff','#0084ff','#d6249f','#25d366','#ff3b30','#ff9500','#5856d6','#8e8e93'];
+const PREF_TABS = [
+  { id:'general', name:'Chung',      icon:I.sliders },
+  { id:'notif',   name:'Thông báo',  icon:I.bell2 },
+  { id:'focus',   name:'Tập trung',  icon:I.clock },
+  { id:'ads',     name:'Quảng cáo',  icon:I.shield },
+  { id:'sleep',   name:'Ngủ',        icon:I.moon },
+  { id:'lock',    name:'Khoá',       icon:I.lock },
+  { id:'storage', name:'Lưu trữ',    icon:I.drive },
+  { id:'keys',    name:'Phím tắt',   icon:I.keyboard },
+  { id:'about',   name:'Giới thiệu', icon:I.info },
+];
+const $ = id => document.getElementById(id);
+const sw = (id, on) => `<label class="switch"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span></span></label>`;
+const row = (label, hint, ctl) =>
+  `<div class="r"><div class="t">${label}${hint ? `<div class="h">${hint}</div>` : ''}</div>${ctl}</div>`;
+// Mật khẩu mới người dùng vừa đặt; undefined = không đổi.
+let PENDING_PW;
+
+function openGenModal() {
+  const st = S.settings || {};
+  const q = st.quiet || { enabled:false, from_h:22, from_m:0, to_h:7, to_m:0, manual:false };
+  const hhmm = (h, m) => `${String(h ?? 0).padStart(2,'0')}:${String(m ?? 0).padStart(2,'0')}`;
+
+  $('gen-modal').innerHTML = `
+    <div class="prefs-side" id="pref-side">
+      ${PREF_TABS.map((t, i) => `<button data-t="${t.id}" class="${i === 0 ? 'on' : ''}">${t.icon}<span>${esc(t.name)}</span></button>`).join('')}
+    </div>
+    <div class="prefs-main" id="pref-main"></div>`;
+
+  const PANES = {
+    general: () => `<h1>Chung</h1>
+      <p class="lead">Dáng vẻ của RMChat và cách nó cư xử trên máy bạn.</p>
+      <div class="card">
+        ${row('Giao diện', 'Sáng, tối hoặc theo hệ thống',
+          `<div class="seg" id="g-seg"><button data-v="system">Hệ thống</button><button data-v="light">Sáng</button><button data-v="dark">Tối</button></div>`)}
+        ${row('Sidebar', 'Dải hẹp chỉ icon hay cột rộng có tên và dòng xem trước',
+          `<div class="seg" id="g-side"><button data-v="1">Thu gọn</button><button data-v="0">Mở rộng</button></div>`)}
+      </div>
+      <div class="cap">Số chưa đọc</div>
+      <div class="card">
+        ${row(T('Hiện số trên biểu tượng Dock', 'Hiện số trên biểu tượng ở thanh tác vụ'), '', sw('g-dock', st.dock_badge))}
+        ${window.RM_PLATFORM === 'windows' ? '' : row(T('Hiện số cạnh biểu tượng menu bar', 'Hiện số cạnh biểu tượng ở khay hệ thống'), '', sw('g-menubar', st.menubar_count !== false))}
+      </div>
+      <div class="cap">Thoát và tải file</div>
+      <div class="card">
+        ${row('Hỏi trước khi thoát', 'Thoát là ngừng nhận tin mới cho tới lần mở sau.', sw('g-askquit', st.asks_before_quit))}
+        ${row('Hỏi nơi lưu mỗi file tải về', 'Tắt thì file đi thẳng vào thư mục Tải về.', sw('g-askdl', st.asks_download_location))}
+      </div>`,
+
+    notif: () => `<h1>Thông báo</h1>
+      <p class="lead">${T('Banner macOS', 'Thông báo hệ thống')} cho tin mới. Trang web không tự báo được thì RMChat tự đọc tiêu đề và danh sách hội thoại.</p>
+      <div class="card">
+        ${row('Hiện nội dung tin', 'Tắt thì banner chỉ ghi “Bạn có tin nhắn mới”. Nội dung vẫn vào hộp thư.', sw('g-content', st.shows_content !== false))}
+        ${row('Âm báo', T('Kêu tiếng macOS thay cho tiếng của trang web.', 'Kêu tiếng hệ thống thay cho tiếng của trang web.'), sw('g-sound', st.sound))}
+      </div>
+      <p class="note">Tắt thông báo hoặc ẩn nội dung cho riêng một tài khoản ở nút ••• trên hàng tài khoản.</p>
+      <div class="cap">Hộp thư</div>
+      <div class="card">
+        ${row('Giữ thông báo trong', 'Tin cũ hơn bị xoá tự động.',
+          `<input type="text" class="num" id="g-keepdays" value="${st.inbox_keep_days ?? 30}"><span class="val">ngày</span>`)}
+      </div>`,
+
+    focus: () => `<h1>Tập trung</h1>
+      <p class="lead">Lúc tập trung RMChat không hiện banner và không kêu; tin vẫn vào hộp thư và số chưa đọc vẫn chạy.</p>
+      <div class="card">
+        ${row('Bật tập trung ngay', T('Cũng bật/tắt được từ biểu tượng menu bar.', 'Cũng bật/tắt được từ biểu tượng ở khay hệ thống.'), sw('g-focus', st.focus))}
+      </div>
+      <div class="cap">Giờ lặng</div>
+      <div class="card">
+        ${row('Tự lặng theo khung giờ', 'Giờ kết thúc sớm hơn giờ bắt đầu thì khung giờ kéo sang sáng hôm sau.', sw('q-on', q.enabled))}
+        ${row('Từ', '', `<input type="text" class="num" id="q-from" value="${hhmm(q.from_h, q.from_m)}">`)}
+        ${row('Đến', '', `<input type="text" class="num" id="q-to" value="${hhmm(q.to_h, q.to_m)}">`)}
+        ${row('Lặng ngay, bỏ qua khung giờ', '', sw('q-manual', q.manual))}
+      </div>`,
+
+    ads: () => `<h1>Quảng cáo</h1>
+      <p class="lead">${T('RMChat chặn ngay trong WebKit, trước khi trang kịp tải về.', 'RMChat ẩn khối quảng cáo trong feed của từng trang.')}</p>
+      <div class="card">
+        ${IS_MAC ? row('Chặn máy chủ quảng cáo và theo dõi', 'doubleclick, Google Analytics, criteo, taboola, outbrain… Áp dụng lần mở trang sau.', sw('g-trackers', st.block_trackers !== false)) : ''}
+        ${row('Ẩn quảng cáo trong feed', 'Mặc định cho tài khoản thêm mới; đổi riêng từng tài khoản ở nút •••.', sw('g-feedads', st.hide_feed_ads_default !== false))}
+      </div>
+      <p class="note">Không có dữ liệu nào rời khỏi máy bạn: RMChat chỉ mở trang web của từng dịch vụ trong một phiên riêng.</p>`,
+
+    sleep: () => `<h1>Ngủ</h1>
+      <p class="lead">Tài khoản lâu không dùng được thả ra cho nhẹ máy. Phiên đăng nhập vẫn còn trên đĩa, mở lại là vào thẳng.</p>
+      <div class="card">
+        ${row('Số tài khoản thức tối đa', '0 là không giới hạn. Vượt số này thì tài khoản lâu dùng nhất đi ngủ.',
+          `<input type="text" class="num" id="g-limit" value="${st.awake_limit ?? 0}">`)}
+      </div>
+      <p class="note">Tài khoản đang ngủ không nhận thông báo. Đặt “Luôn thức” cho tài khoản quan trọng ở nút ••• trên hàng tài khoản.</p>`,
+
+    lock: () => `<h1>Khoá</h1>
+      <p class="lead">Màn che riêng tư khi bạn rời máy. Nó không mã hoá dữ liệu trên đĩa.</p>
+      <div class="card">
+        ${row('Khoá RMChat', T('Bật rồi thì khoá ngay bằng ⌘L hoặc menu RMChat.', 'Bật rồi thì khoá ngay bằng Ctrl+L hoặc menu ở khay hệ thống.'), sw('g-lock', st.lock_enabled))}
+        ${row('Mật khẩu', st.lock_password ? 'Đã đặt mật khẩu.' : 'Chưa đặt — hiện tại mở khoá không cần mật khẩu.',
+          `<button class="btn-s" id="g-setpw">Đặt mật khẩu…</button>`)}
+      </div>
+      <p class="note">Tắt “Khoá RMChat” sẽ xoá luôn mật khẩu đã đặt.</p>`,
+
+    storage: () => `<h1>Lưu trữ</h1>
+      <p class="lead">Mọi thứ nằm trên máy này: hộp thư trong SQLite, phiên đăng nhập trong kho dữ liệu riêng của từng tài khoản.</p>
+      <div class="card">
+        ${row('Tin nhắn đã lưu', '', `<span class="val" id="st-total">—</span>`)}
+        ${row('Trong đó đã đọc', '', `<span class="val" id="st-read">—</span>`)}
+        ${row('Xoá toàn bộ lịch sử', 'Hộp thư trống lại từ đầu. Không ảnh hưởng tới đăng nhập.',
+          `<button class="btn-s" id="g-counts">Làm mới</button><button class="btn-s danger" id="g-clear-hist">Xoá…</button>`)}
+      </div>
+      <p class="note">Xoá đăng nhập và cookie của một tài khoản ở nút ••• trên hàng tài khoản → “Đăng xuất &amp; xoá dữ liệu”.</p>`,
+
+    keys: () => {
+      const keys = [
+        ['Chuyển đến tài khoản 1…9', '⌘1 … ⌘9'],
+        ['Tải lại trang hiện tại', '⌘R'],
+        ['Thu gọn / mở rộng sidebar', '⌘\\'],
+        ['Hộp thư báo', '⇧⌘I'],
+        ['Cài đặt', '⌘,'],
+        ['Khoá ngay', '⌘L'],
+        ['Phóng to / thu nhỏ / cỡ gốc', '⌘+  ⌘−  ⌘0'],
+        ['Ẩn cửa sổ', '⌘W'],
+        ...(IS_MAC ? [['Thu nhỏ xuống Dock', '⌘M']] : []),
+        ['Thoát', '⌘Q'],
+      ].map(k => [k[0], K(k[1])]);
+      return `<h1>Phím tắt</h1><p class="lead">Phím tắt cố định trong bản này.</p>
+        <div class="card">${keys.map(k => row(esc(k[0]), '', `<span class="kbd2">${esc(k[1])}</span>`)).join('')}</div>`;
+    },
+
+    about: () => `<h1>Giới thiệu</h1>
+      <div class="card"><div class="hero">
+        <div class="ring">${I.chat}</div>
+        <h4>RMChat ${esc(S.version || '')}</h4>
+        <p>${T('Trình nhắn tin đa dịch vụ cho macOS, dựng bằng Rust và WKWebView thật', 'Trình nhắn tin đa dịch vụ, dựng bằng Rust và WebView có sẵn của hệ điều hành (' + (window.RM_PLATFORM === 'windows' ? 'WebView2' : 'WebKitGTK') + ')')} — không Electron. Mỗi tài khoản một phiên riêng, mọi thứ chạy trên máy bạn.</p>
+      </div></div>
+      <div class="card">
+        ${row('Có gì mới', 'Ghi chú phát hành của phiên bản này.', `<button class="btn-s" id="g-whatsnew">Xem</button>`)}
+      </div>`,
+  };
+
+  const show = id => {
+    $('pref-main').innerHTML = PANES[id]();
+    document.querySelectorAll('#pref-side button').forEach(b => b.classList.toggle('on', b.dataset.t === id));
+    wire(id);
+  };
+  $('pref-side').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (b) show(b.dataset.t);
+  });
+  show('general');
+}
+
+/// Gom toàn bộ cài đặt hiện có; ô nào không thuộc trang đang mở thì giữ giá trị cũ.
+function collect() {
+  const st = S.settings || {};
+  const num = (id, dflt) => { const el = $(id); if (!el) return dflt; const n = parseInt(el.value, 10); return isFinite(n) && n >= 0 ? n : dflt; };
+  const on = (id, dflt) => { const el = $(id); return el ? el.checked : dflt; };
+  const time = (id, h, m) => {
+    const el = $(id);
+    if (!el) return [h, m];
+    const p = el.value.split(':').map(x => parseInt(x, 10));
+    return [isFinite(p[0]) ? Math.min(23, Math.max(0, p[0])) : h, isFinite(p[1]) ? Math.min(59, Math.max(0, p[1])) : m];
+  };
+  const q = st.quiet || { enabled:false, from_h:22, from_m:0, to_h:7, to_m:0, manual:false };
+  const from = time('q-from', q.from_h, q.from_m), to = time('q-to', q.to_h, q.to_m);
+  const seg = $('g-seg');
+  return {
+    awake_limit: num('g-limit', st.awake_limit ?? 0),
+    dock_badge: on('g-dock', st.dock_badge),
+    sound: on('g-sound', st.sound),
+    focus: on('g-focus', st.focus),
+    menubar_count: on('g-menubar', st.menubar_count !== false),
+    shows_content: on('g-content', st.shows_content !== false),
+    block_trackers: on('g-trackers', st.block_trackers !== false),
+    hide_feed_ads_default: on('g-feedads', st.hide_feed_ads_default !== false),
+    lock_enabled: on('g-lock', st.lock_enabled),
+    lock_password: PENDING_PW === undefined ? null : PENDING_PW,
+    inbox_keep_days: num('g-keepdays', st.inbox_keep_days ?? 30),
+    appearance: seg ? segVal('g-seg') : (st.appearance || 'system'),
+    asks_before_quit: on('g-askquit', st.asks_before_quit),
+    asks_download_location: on('g-askdl', st.asks_download_location),
+    quiet: { enabled: on('q-on', q.enabled), from_h: from[0], from_m: from[1], to_h: to[0], to_m: to[1], manual: on('q-manual', q.manual) },
+  };
+}
+// Lưu ngay khi đổi — không có nút Lưu.
+function apply() {
+  const s = collect();
+  S.settings = Object.assign({}, S.settings, s);
+  post({ cmd: 'global-update', settings: s });
+}
+
+function setPwHint(set) {
+  S.settings.lock_password = set ? 'set' : null;
+  const h = $('pref-main').querySelector('.card .r:nth-child(2) .h');
+  if (h) h.textContent = set ? 'Đã đặt mật khẩu.' : 'Chưa đặt — hiện tại mở khoá không cần mật khẩu.';
+}
+function wire(pane) {
+  document.querySelectorAll('#pref-main input[type=checkbox]').forEach(el => { el.onchange = apply; });
+  document.querySelectorAll('#pref-main input[type=text]').forEach(el => {
+    el.onchange = apply;
+    el.onkeydown = e => { if (e.key === 'Enter') el.blur(); };
+  });
+  if (pane === 'general') {
+    segInit('g-seg', S.settings.appearance || 'system');
+    segInit('g-side', S.collapsed ? '1' : '0');
+    const seg = $('g-seg');
+    seg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => setTimeout(apply, 0)));
+    $('g-side').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      post({ cmd: 'sidebar-toggle', collapsed: b.dataset.v === '1' });
+    }));
+  }
+  if (pane === 'lock') {
+    $('g-setpw').onclick = async () => {
+      const v = await rmPrompt('Mật khẩu mới cho RMChat (để trống là bỏ mật khẩu):', '');
+      if (v === null) return;
+      PENDING_PW = v;
+      if (v && !$('g-lock').checked) $('g-lock').checked = true;
+      apply();
+      PENDING_PW = undefined;
+      setPwHint(!!v);
+    };
+    // Tắt khoá là xoá mật khẩu (xem global-update): gợi ý phải theo ngay.
+    $('g-lock').addEventListener('change', () => { if (!$('g-lock').checked) setPwHint(false); });
+  }
+  if (pane === 'storage') {
+    post({ cmd: 'storage-counts' });
+    $('g-counts').onclick = () => post({ cmd: 'storage-counts' });
+    $('g-clear-hist').onclick = async () => {
+      if (await rmConfirm('Xoá toàn bộ lịch sử tin nhắn đã lưu trên máy này?')) {
+        post({ cmd: 'storage-clear-all' });
+        setTimeout(() => post({ cmd: 'storage-counts' }), 150);
+      }
+    };
+  }
+  if (pane === 'about') {
+    // Không dismiss trước: open_overlay tự thay sheet; dismiss rồi mới mở là
+    // có lúc lệnh đóng tới sau và đóng luôn sheet "Có gì mới".
+    $('g-whatsnew').onclick = () => post({ cmd: 'open-whatsnew' });
+  }
+}
+// hộp thư
+function renderInbox() {
+  const m = document.getElementById('inbox-modal');
+  if (!m) return;
+  if (!INBOX.length) {
+    m.innerHTML = `<h3>Hộp thư báo</h3>
+      <div style="text-align:center;padding:28px 0 22px;color:var(--dim)">
+        <div style="opacity:.5;margin-bottom:8px">${I.bell}</div>
+        <div style="font-size:12.5px">Chưa có thông báo nào.</div></div>`;
+    return;
+  }
+  m.innerHTML = `<h3>Hộp thư báo</h3>` + INBOX.map(e2 => {
+    const acc = S.accounts.find(a => a.id === e2.account);
+    // time lưu bằng mili giây (xem history.rs), không phải giây.
+    const t = new Date(e2.time);
+    const hh = String(t.getHours()).padStart(2,'0'), mm = String(t.getMinutes()).padStart(2,'0');
+    const sameDay = t.toDateString() === new Date().toDateString();
+    const when = sameDay ? `${hh}:${mm}` : `${t.getDate()}/${t.getMonth()+1} ${hh}:${mm}`;
+    // Tắt "đọc tên" thì app không biết người gửi/nội dung: hiện tên tài khoản và câu chung thay vì ô trống.
+    const who = e2.sender || (acc && acc.label) || e2.service || '(không tên)';
+    const tag = acc ? acc.label : (e2.service || '');
+    return `<div class="inbox-item" data-seq="${e2.seq}">
+      <div class="inbox-av" style="background:${colorOf(acc || { service: e2.service })}">${esc(who.trim()[0] || '?').toUpperCase()}</div>
+      <div class="inbox-main">
+        <div class="inbox-top">
+          <span class="inbox-sender">${esc(who)}</span>
+          <span class="inbox-time">${when}</span></div>
+        <div class="inbox-body">${esc(e2.body) || '<span style="opacity:.6">Bạn có tin nhắn mới</span>'}</div>
+        ${tag ? `<div class="inbox-meta"><span class="inbox-chip">${esc(tag)}</span></div>` : ''}
+      </div></div>`;
+  }).join('') + `<div class="modal-actions"><button class="danger" id="inbox-clear">${I.trash} Xoá tất cả</button></div>`;
+  const ic = document.getElementById('inbox-clear');
+  if (ic) ic.onclick = async () => { if (await rmConfirm('Xoá toàn bộ thông báo trong hộp thư?')) { post({ cmd: 'storage-clear-all' }); INBOX = []; renderInbox(); } };
+}
+document.getElementById('root').addEventListener('click', e => {
+  const it = e.target.closest('.inbox-item');
+  if (it) { post({ cmd: 'inbox-open', seq: +it.dataset.seq }); dismiss(); }
+});
+// modal tài khoản (từ menu-btn trên rail — chuyển qua rail mở bằng overlay riêng)
+window.rmOpenAccount = id => { if (KIND === 'account') openAcctModal(id); };
+function openAcctModal(id) {
+  const a = S.accounts.find(x => x.id === id);
+  if (!a) { dismiss(); return; }
+  const st = a.settings || {};
+  const icon = hasIcon(a.service)
+    ? `<img src="${iconUrl(a.service)}" style="width:40px;height:40px;border-radius:10px">`
+    : `<div style="width:40px;height:40px;border-radius:10px;background:${colorOf(a)};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:17px">${esc(((a.label || '').trim()[0] || '?').toUpperCase())}</div>`;
+  const svc = S.services.find(s => s.id === a.service);
+
+  document.getElementById('root').innerHTML = `<div class="modal-bg open"><div class="modal acct" id="acct-modal">
+    <div class="acct-head">
+      ${icon}
+      <div style="flex:1;min-width:0">
+        <h1 style="font-size:19px;font-weight:700;letter-spacing:-.2px">${esc(a.label)}</h1>
+        <div class="h" style="margin-top:2px">${esc(svc ? svc.name : a.service)} · ${a.state === 'asleep' ? 'đang ngủ' : 'đang thức'}</div>
+      </div>
+      <button class="btn-s" id="ac-done">Xong</button>
+    </div>
+    <div class="acct-body">
+      <div class="card">
+        ${row('Tên hiển thị', '', `<input type="text" id="ac-label" value="${esc(a.label)}" style="width:190px">`)}
+        ${a.service === 'custom' ? row('Địa chỉ', 'Đổi địa chỉ sẽ tải lại trang.', `<input type="text" id="ac-url" value="${esc(a.url)}" style="width:190px">`) : ''}
+        ${row('Màu', 'Dùng cho chữ cái thay ảnh và viền nhận biết.',
+          `<div class="swatches">${PALETTE.map(c => `<div class="sw ${colorOf(a) === c ? 'on' : ''}" data-c="${c}" style="background:${c}"></div>`).join('')}</div>`)}
+      </div>
+
+      <div class="cap">Thông báo</div>
+      <div class="card">
+        ${row('Thông báo cho tài khoản này', '', sw('ac-notify', st.notifications))}
+        ${row('Âm báo', '', sw('ac-sound', st.sound))}
+        ${row('Hiện tên người gửi và dòng xem trước', 'RMChat đọc tên ngay trong trang. Tắt thì banner chỉ ghi tên tài khoản.', sw('ac-readnames', st.read_names))}
+      </div>
+
+      <div class="cap">Trang</div>
+      <div class="card">
+        ${row('Luôn thức', 'Không bao giờ cho tài khoản này ngủ, kể cả khi vượt giới hạn.', sw('ac-awake', st.always_awake))}
+        ${row('Ẩn quảng cáo trong feed', '', sw('ac-feedads', st.hide_feed_ads !== false))}
+        ${row('Đảo màu trang', 'Ép chế độ tối cho trang vốn không có.', sw('ac-invert', st.invert))}
+        ${row('Proxy riêng', 'http://host:port hoặc socks5://host:port. Đổi xong trang được dựng lại.',
+          `<input type="text" id="ac-proxy" value="${esc(a.proxy || '')}" style="width:190px" placeholder="không dùng">`)}
+      </div>
+
+      <div class="cap">CSS tuỳ biến</div>
+      <div class="card" style="padding:12px 14px">
+        <textarea id="ac-css" spellcheck="false" placeholder=".some-banner { display: none }">${esc(st.custom_css || '')}</textarea>
+      </div>
+
+      <div class="cap">Tài khoản</div>
+      <div class="card">
+        ${row(a.state === 'asleep' ? 'Cho tỉnh' : 'Cho ngủ', 'Tài khoản ngủ không chạy nền và không nhận thông báo.',
+          `<button class="btn-s" id="ac-sleep">${a.state === 'asleep' ? 'Cho tỉnh' : 'Cho ngủ'}</button>`)}
+        ${row('Tải lại trang', '', `<button class="btn-s" id="ac-reload">Tải lại</button>`)}
+        ${row('Đăng xuất &amp; xoá dữ liệu trang', 'Xoá cookie và phiên đăng nhập của riêng tài khoản này.',
+          `<button class="btn-s danger" id="ac-logout">Đăng xuất…</button>`)}
+        ${row('Xoá tài khoản', 'Gỡ khỏi sidebar và xoá luôn dữ liệu đăng nhập.',
+          `<button class="btn-s danger" id="ac-del">Xoá…</button>`)}
+      </div>
+    </div>
+  </div></div>`;
+
+  let pickedColor = a.color || '';
+  document.querySelectorAll('.sw').forEach(s => s.addEventListener('click', () => {
+    document.querySelectorAll('.sw').forEach(x => x.classList.remove('on'));
+    s.classList.add('on');
+    pickedColor = s.dataset.c;
+    saveAcct(a);
+  }));
+
+  const saveAcct = acc => post({
+    cmd: 'account-update', id: acc.id,
+    label: ($('ac-label').value || '').trim() || acc.label,
+    url: $('ac-url') ? $('ac-url').value.trim() : acc.url,
+    color: pickedColor || null,
+    proxy: $('ac-proxy').value.trim() || null,
+    settings: {
+      notifications: $('ac-notify').checked,
+      sound: $('ac-sound').checked,
+      read_names: $('ac-readnames').checked,
+      always_awake: $('ac-awake').checked,
+      invert: $('ac-invert').checked,
+      hide_feed_ads: $('ac-feedads').checked,
+      custom_css: $('ac-css').value,
+    },
+  });
+
+  // Lưu ngay khi đổi, như bảng cài đặt chung.
+  document.querySelectorAll('#acct-modal input, #acct-modal textarea').forEach(el => {
+    el.onchange = () => saveAcct(a);
+    if (el.tagName === 'INPUT' && el.type === 'text') el.onkeydown = e => { if (e.key === 'Enter') el.blur(); };
+  });
+
+  $('ac-done').onclick = dismiss;
+  $('ac-sleep').onclick = () => { post({ cmd: a.state === 'asleep' ? 'wake' : 'sleep', id: a.id }); dismiss(); };
+  $('ac-reload').onclick = () => { post({ cmd: 'reload', id: a.id }); dismiss(); };
+  $('ac-logout').onclick = async () => {
+    if (await rmConfirm('Đăng xuất và xoá toàn bộ cookie, dữ liệu trang của tài khoản này?', 'Đăng xuất')) {
+      post({ cmd: 'storage-account-clear', id: a.id });
+      dismiss();
+    }
+  };
+  $('ac-del').onclick = async () => {
+    if (await rmConfirm(`Xoá "${a.label}"? Dữ liệu đăng nhập của tài khoản này cũng bị xoá.`, 'Xoá')) {
+      post({ cmd: 'remove-account', id: a.id });
+      dismiss();
+    }
+  };
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  // Đang mở hộp hỏi (xác nhận/nhập tên): Esc chỉ huỷ hộp đó, không đóng sheet.
+  const dlg = document.querySelector('.rm-dialog-bg');
+  if (dlg) { const c = dlg.querySelector('button[data-r="0"]'); if (c) c.click(); return; }
+  if (KIND !== 'lock' && KIND !== 'empty' && KIND !== 'welcome') dismiss();
+});
+// ===== hộp thoại DOM (WKWebView không có confirm/prompt native) =====
+function rmConfirm(msg, okLabel = 'Xoá') {
+  return new Promise(res => {
+    const d = document.createElement('div');
+    d.className = 'rm-dialog-bg';
+    d.innerHTML = `<div class="rm-dialog"><p>${esc(msg)}</p><div class="modal-actions">
+      <button data-r="0">Huỷ</button><button class="danger" data-r="1">${esc(okLabel)}</button></div></div>`;
+    document.body.appendChild(d);
+    d.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { d.remove(); res(b.dataset.r === '1'); }));
+  });
+}
+function rmPrompt(label, value) {
+  return new Promise(res => {
+    const d = document.createElement('div');
+    d.className = 'rm-dialog-bg';
+    d.innerHTML = `<div class="rm-dialog"><p>${esc(label)}</p><input type="text" class="rm-in"><div class="modal-actions">
+      <button data-r="0">Huỷ</button><button class="primary" data-r="1">OK</button></div></div>`;
+    document.body.appendChild(d);
+    const inp = d.querySelector('input');
+    inp.value = value || ''; setTimeout(() => inp.focus(), 60);
+    const done = ok => { const v = inp.value.trim(); d.remove(); res(ok ? v : null); };
+    d.querySelectorAll('button').forEach(b => b.addEventListener('click', () => done(b.dataset.r === '1')));
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter') done(true);
+      if (e.key === 'Escape') { e.stopPropagation(); done(false); }
+    });
+  });
+}
+
+// ===== workspace overlay =====
+function renderWs() {
+  const m = document.getElementById('ws-modal');
+  const cur = S.currentWorkspace;
+  const count = id => S.accounts.filter(a => a.workspace === id).length;
+  m.innerHTML = `<h1 style="font-size:19px;font-weight:700;letter-spacing:-.2px">Workspace</h1>
+    <p class="lead" style="margin-top:4px">Mỗi workspace là một nhóm tài khoản riêng. Chuyển workspace thì chỉ nhóm đó thức.</p>
+    <div class="card">${S.workspaces.map(w => `
+      <div class="r">
+        <div class="t">${esc(w.name)}${w.id === cur ? ' <span class="inbox-chip">hiện tại</span>' : ''}
+          <div class="h">${count(w.id)} tài khoản</div></div>
+        ${w.id === cur ? '' : `<button class="btn-s" data-sw="${w.id}">Chuyển</button>`}
+        <button class="btn-s" data-rn="${w.id}">Đổi tên</button>
+        ${S.workspaces.length > 1 ? `<button class="btn-s danger" data-del="${w.id}">Xoá</button>` : ''}
+      </div>`).join('')}</div>
+    <div class="cap">Thêm mới</div>
+    <div class="card"><div class="r">
+      <div class="t">Tạo workspace<div class="h">Ví dụ: Cá nhân, Công việc, Gian hàng.</div></div>
+      <input type="text" id="ws-name" placeholder="Tên workspace…" style="width:170px">
+      <button class="btn-s" id="ws-create">Tạo</button>
+    </div></div>
+    <div class="sheet-actions"><button id="ws-close">Đóng</button></div>`;
+
+  m.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => { post({ cmd: 'workspace-switch', id: +b.dataset.sw }); dismiss(); });
+  m.querySelectorAll('[data-rn]').forEach(b => b.onclick = async () => {
+    const w = S.workspaces.find(x => x.id === +b.dataset.rn);
+    const v = await rmPrompt('Tên mới cho workspace:', w ? w.name : '');
+    if (v) post({ cmd: 'workspace-rename', id: +b.dataset.rn, name: v });
+  });
+  m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    const w = S.workspaces.find(x => x.id === +b.dataset.del);
+    const n = S.accounts.filter(a => a.workspace === +b.dataset.del).length;
+    const msg = n
+      ? `Xoá workspace "${w ? w.name : ''}"? ${n} tài khoản trong đó sẽ chuyển sang workspace còn lại, không bị xoá.`
+      : `Xoá workspace "${w ? w.name : ''}"?`;
+    if (await rmConfirm(msg)) post({ cmd: 'workspace-delete', id: +b.dataset.del });
+  });
+  const create = () => {
+    const v = document.getElementById('ws-name').value.trim();
+    if (v) { post({ cmd: 'workspace-new', name: v }); document.getElementById('ws-name').value = ''; }
+  };
+  document.getElementById('ws-create').onclick = create;
+  document.getElementById('ws-name').onkeydown = e => { if (e.key === 'Enter') create(); };
+  document.getElementById('ws-close').onclick = dismiss;
+}
+
+// empty/lock/whatsnew không cần state; các sheet còn lại chờ rmUpdate rồi mới vẽ.
+// Mọi sheet đều xin state (để lấy giao diện sáng/tối đúng).
+post({ cmd: 'modal-ready' });
+if (KIND === 'empty' || KIND === 'lock' || KIND === 'whatsnew') bootOnce();
+else setTimeout(bootOnce, 1500);
+</script>
+</body>
+</html>

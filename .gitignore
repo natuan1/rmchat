@@ -1,0 +1,8 @@
+# Build output (dựng lại bằng ./bundle.sh)
+RMChat.app/
+dist/
+
+target/
+.DS_Store
+.env
+*.dmg

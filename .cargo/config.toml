@@ -1,0 +1,4 @@
+# Cross-compile Windows từ Linux (mingw): header mingw mặc định nhắm Windows
+# cũ nên SQLite bundled thiếu GetTickCount64. Nhắm Windows 10+.
+[env]
+CFLAGS_x86_64_pc_windows_gnu = "-D_WIN32_WINNT=0x0A00"

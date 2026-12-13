@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<style>
+:root {
+  --fg:#e8e8ea; --dim:#9a9aa0; --dim2:#67676e;
+  --acc:#0a84ff; --badge:#ff453a; --green:#30d158; --danger:#ff453a;
+  --sheet:#242929; --sheet2:#2c3131; --sheet3:#373d3d;
+  --hover:rgba(255,255,255,.07); --active:rgba(255,255,255,.12);
+  --sep:rgba(255,255,255,.08); --line:rgba(255,255,255,.06);
+  --badge-ring:rgba(24,27,27,.92);
+}
+html[data-theme="light"] {
+  --fg:#1d1d1f; --dim:#71717a; --dim2:#aeaeb2;
+  --sheet:#f0f0f2; --sheet2:#e4e4e8; --sheet3:#d8d8dd;
+  --hover:rgba(0,0,0,.06); --active:rgba(0,0,0,.1);
+  --sep:rgba(0,0,0,.09); --line:rgba(0,0,0,.07); --badge-ring:rgba(244,244,246,.95);
+}
+* { margin:0; padding:0; box-sizing:border-box; -webkit-user-select:none; }
+html, body { height:100%; overflow:hidden; background:transparent; }
+body { font:13px/1.4 -apple-system,"SF Pro Text",system-ui,sans-serif; color:var(--fg); display:flex; flex-direction:column; -webkit-font-smoothing:antialiased; }
+svg.ic { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+svg.ic.fill { fill:currentColor; stroke:none; }
+::-webkit-scrollbar { width:7px; }
+::-webkit-scrollbar-thumb { background:rgba(127,127,135,.28); border-radius:4px; }
+::-webkit-scrollbar-track { background:transparent; }
+
+/* ===== SIDEBAR ===== */
+#sidebar { display:flex; flex-direction:column; height:100%; }
+body.collapsed #sidebar { width:74px; }
+body.expanded #sidebar { width:260px; }
+#ws-row { display:flex; align-items:center; gap:5px; padding:4px 10px 8px; }
+#ws-btn {
+  display:flex; align-items:center; gap:7px; height:31px; min-width:0;
+  background:var(--hover); color:var(--fg); border:1px solid var(--line);
+  border-radius:8px; cursor:pointer; font:600 12px -apple-system,inherit;
+  overflow:hidden; white-space:nowrap;
+}
+#ws-btn:hover { background:var(--active); }
+body.collapsed #ws-btn { width:54px; justify-content:center; padding:0; }
+body.expanded #ws-btn { flex:1; padding:0 5px 0 9px; }
+.ws-ic { opacity:.6; }
+.ws-ic svg.ic { width:14px; height:14px; }
+.ws-name { flex:1; text-align:left; overflow:hidden; text-overflow:ellipsis; }
+/* Dải hẹp: chỉ còn icon lưới. Chữ cái đầu của tên workspace đứng cạnh icon
+   trông như mẩu chữ sót lại, và chỏi với các ô monogram của tài khoản bên
+   dưới; tên đầy đủ đã nằm ở tooltip. */
+body.collapsed .ws-name { display:none; }
+.ws-chev { opacity:.45; }
+.ws-chev svg.ic { width:12px; height:12px; }
+body.collapsed .ws-chev { display:none; }
+#ws-add, #collapse-head {
+  background:transparent; color:var(--dim); border:none; border-radius:8px;
+  width:28px; height:28px; cursor:pointer; flex:none;
+  display:flex; align-items:center; justify-content:center; transition:background .12s, color .12s;
+}
+#ws-add:hover, #collapse-head:hover { background:var(--hover); color:var(--fg); }
+#ws-add svg.ic, #collapse-head svg.ic { width:15px; height:15px; }
+/* Thu gọn: ở dải hẹp nút nằm dưới chân (còn chỗ), mở rộng thì nằm ngay header. */
+body.collapsed #collapse-head { display:none; }
+body.expanded #collapse { display:none; }
+/* 74px không chứa nổi chip workspace (54px) lẫn nút "+" (28px): chip bị bóp
+   còn 21px và cụt chữ. Bấm chính chip cũng mở đúng bảng workspace nên ở dải
+   hẹp bỏ nút "+" đi, không mất chức năng nào. */
+body.collapsed #ws-add { display:none; }
+#accounts { flex:1; overflow-y:auto; overflow-x:hidden; padding:0 6px 4px; }
+.sect { padding:13px 8px 4px; font-size:10px; font-weight:600; letter-spacing:.5px; text-transform:uppercase; color:var(--dim2); white-space:nowrap; overflow:hidden; display:flex; align-items:center; gap:5px; }
+.sect svg.ic { width:12px; height:12px; }
+body.collapsed .sect { justify-content:center; padding:13px 2px 4px; }
+.row { display:flex; align-items:center; gap:9px; padding:5px; margin:1px 0; border-radius:10px; cursor:pointer; position:relative; transition:background .12s ease; }
+.row:hover { background:var(--hover); }
+.row.active { background:var(--active); }
+.row.asleep { opacity:.5; }
+.row.asleep .icon-wrap img, .row.asleep .icon-wrap .fallback { filter:saturate(.45); }
+/* Ô vuông 46x46 (icon 36 + đệm 5): nền hàng đang mở đều bốn phía, không bè ngang. */
+body.collapsed .row { justify-content:center; padding:5px; width:46px; margin:1px auto; }
+.icon-wrap { position:relative; width:36px; height:36px; flex:none; }
+.icon-wrap img, .icon-wrap .fallback {
+  width:36px; height:36px; border-radius:10px; display:block;
+  box-shadow:0 1px 3px rgba(0,0,0,.28); transition:box-shadow .14s ease;
+}
+.icon-wrap .fallback { display:flex; align-items:center; justify-content:center; color:#fff; font-weight:600; font-size:15px; }
+/* Dải thu gọn không có nhãn, nên hàng đang mở phải nhận ra bằng vòng quanh icon. */
+.row.active .icon-wrap img, .row.active .icon-wrap .fallback { box-shadow:0 0 0 2px var(--acc), 0 1px 4px rgba(0,0,0,.3); }
+.rbadge {
+  position:absolute; top:-4px; right:-6px; background:var(--badge); color:#fff;
+  font-size:9.5px; font-weight:700; border-radius:9px; min-width:17px; height:17px;
+  display:flex; align-items:center; justify-content:center; padding:0 4.5px;
+  box-shadow:0 0 0 1.6px var(--badge-ring);
+}
+body.expanded .rbadge { top:-3px; right:-7px; }
+.meta { flex:1; min-width:0; display:none; }
+body.expanded .meta { display:block; }
+.label { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:500; font-size:13px; }
+.row.active .label { font-weight:600; }
+.sub { font-size:11px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1.5px; }
+/* opacity thay cho visibility: nút vẫn bấm được, và hiện mờ sẵn ở hàng đang mở */
+.menu-btn { color:var(--dim); width:22px; height:22px; border-radius:6px; display:none; align-items:center; justify-content:center; opacity:0; transition:opacity .12s; flex:none; }
+body.expanded .menu-btn { display:flex; }
+.row.active .menu-btn { opacity:.5; }
+.row:hover .menu-btn { opacity:1; }
+.menu-btn:hover { background:var(--sep); color:var(--fg); }
+.menu-btn svg.ic { width:14px; height:14px; }
+#side-foot { display:flex; flex-direction:column; align-items:center; gap:1px; padding:7px 6px 9px; border-top:1px solid var(--sep); margin-top:4px; }
+.fbtn {
+  background:transparent; color:var(--dim); border:none; border-radius:8px;
+  height:31px; cursor:pointer; font:inherit; font-size:12px; font-weight:500;
+  display:flex; align-items:center; justify-content:center; gap:7px; overflow:hidden; white-space:nowrap;
+}
+.fbtn:hover { background:var(--hover); color:var(--fg); }
+body.collapsed .fbtn { width:54px; padding:0; }
+body.expanded #side-foot { align-items:stretch; }
+body.expanded .fbtn { width:100%; justify-content:flex-start; padding:0 11px; }
+.fbtn .cnt { background:var(--badge); color:#fff; border-radius:8px; font-size:9px; font-weight:700; min-width:16px; height:16px; display:flex; align-items:center; justify-content:center; padding:0 4px; }
+body.collapsed .fbtn .txt { display:none; }
+
+</style>
+</head>
+<body class="collapsed">
+<div id="sidebar">
+  <div id="ws-row">
+    <button id="ws-btn" title="Workspace">
+      <span class="ws-ic"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg></span>
+      <span class="ws-name">•</span>
+      <span class="ws-chev"><svg class="ic" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>
+    </button>
+    <button id="ws-add" title="Workspace mới"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button id="collapse-head" title="Thu gọn sidebar"><svg class="ic" viewBox="0 0 24 24"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg></button>
+  </div>
+  <div id="accounts"></div>
+  <div id="side-foot">
+    <button class="fbtn" id="add" title="Thêm dịch vụ"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span class="txt">Thêm dịch vụ</span></button>
+    <button class="fbtn" id="inbox-btn" title="Hộp thư báo"><svg class="ic" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="txt">Hộp thư</span><span class="cnt" id="inbox-count" style="display:none"></span></button>
+    <button class="fbtn" id="collapse" title="Thu gọn/mở rộng sidebar"><span class="cic"><svg class="ic" viewBox="0 0 24 24"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg></span><span class="txt">Thu gọn</span></button>
+    <button class="fbtn" id="settings" title="Cài đặt"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="txt">Cài đặt</span></button>
+  </div>
+</div>
+<script>
+'use strict';
+// WKWebView/WebKitGTK: webkit.messageHandlers.ipc; WebView2 không có nó mà chỉ có
+// window.ipc (wry định nghĩa → chrome.webview.postMessage). Trước đây chỉ gọi
+// nhánh đầu nên trên Windows mọi tin nhắn rơi im trong catch.
+const post = m => { const s = JSON.stringify(m); try { const h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.ipc; if (h) h.postMessage(s); else window.ipc.postMessage(s); } catch (e) {} };
+let S = { workspaces: [], currentWorkspace: 1, accounts: [], activeAccount: null, settings: {}, services: [], version: '', seenVersion: '', collapsed: true };
+function resolveTheme() {
+  const a = (S.settings && S.settings.appearance) || 'system';
+  if (a === 'light' || a === 'dark') return a;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+function applyTheme() { document.documentElement.dataset.theme = resolveTheme(); }
+applyTheme();
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (((S.settings||{}).appearance||'system') === 'system') applyTheme(); });
+
+const SERVICE_META = {
+  zalo:'#0068ff','zalo-oa':'#0068ff',messenger:'#0084ff',facebook:'#1877f2',instagram:'#d6249f',
+  whatsapp:'#25d366',telegram:'#2aabee',discord:'#5865f2',gmail:'#ea4335',calendar:'#4285f4',
+  lark:'#3370ff',slack:'#4a154b',teams:'#6264a7',outlook:'#0078d4',linkedin:'#0a66c2',
+  threads:'#111',tiktok:'#111','tiktok-shop':'#fe2c55','shopee-seller':'#ee4d2d',
+  'lazada-seller':'#0f146d','meta-business':'#0064e0',pancake:'#1a73e8',x:'#111',youtube:'#ff0000',custom:'#8e8e93'
+};
+const I = {
+  dots: '<svg class="ic fill" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>',
+  moon: '<svg class="ic" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+  chevL: '<svg class="ic" viewBox="0 0 24 24"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg>',
+  chevR: '<svg class="ic" viewBox="0 0 24 24"><path d="M13 17l5-5-5-5M6 17l5-5-5-5"/></svg>',
+};
+const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const colorOf = a => a.color || SERVICE_META[a.service] || '#8e8e93';
+// Tương đối: gốc là rmui://app (macOS/Linux) hoặc http://rmui.app (WebView2
+// không có scheme tuỳ biến, wry đổi sang http). Viết cứng rmui:// là mất icon trên Windows.
+const iconUrl = s => `/icon/${s}.png`;
+const hasIcon = s => s !== 'custom';
+
+function avatarHtml(a) {
+  if (hasIcon(a.service)) return `<div class="icon-wrap"><img src="${iconUrl(a.service)}" alt=""><span class="rbadge" style="display:${a.unread ? 'flex' : 'none'}">${a.unread > 99 ? '99+' : a.unread}</span></div>`;
+  return `<div class="icon-wrap"><div class="fallback" style="background:${colorOf(a)}">${esc(((a.label||'').trim()[0]||'?').toUpperCase())}</div><span class="rbadge" style="display:${a.unread ? 'flex' : 'none'}">${a.unread > 99 ? '99+' : a.unread}</span></div>`;
+}
+function rowHtml(a) {
+  return `<div class="row ${a.id === S.activeAccount ? 'active' : ''} ${a.state === 'asleep' ? 'asleep' : ''}" data-id="${a.id}" title="${esc(a.label)}">
+    ${avatarHtml(a)}
+    <div class="meta"><div class="label">${esc(a.label)}</div>
+      ${a.preview ? `<div class="sub">${esc(a.preview)}</div>` : ''}</div>
+    <div class="menu-btn" data-menu="${a.id}">${I.dots}</div>
+  </div>`;
+}
+function render() {
+  document.body.classList.toggle('collapsed', S.collapsed);
+  document.body.classList.toggle('expanded', !S.collapsed);
+  document.body.classList.toggle('hasccts', S.accounts.length > 0);
+  const sel = document.getElementById('ws-btn');
+  const ws = S.workspaces.find(w => w.id === S.currentWorkspace);
+  sel.querySelector('.ws-name').textContent = ws ? ws.name : '•';
+  sel.title = ws ? `Workspace: ${ws.name}` : 'Workspace';
+  const accs = S.accounts.filter(a => a.workspace === S.currentWorkspace);
+  const awake = accs.filter(a => a.state !== 'asleep');
+  const asleep = accs.filter(a => a.state === 'asleep');
+  document.getElementById('accounts').innerHTML =
+    awake.map(rowHtml).join('') +
+    (asleep.length ? `<div class="sect">${S.collapsed ? I.moon : I.moon + 'Đang ngủ'}</div>` + asleep.map(rowHtml).join('') : '');
+  document.getElementById('collapse').querySelector('.txt').textContent = S.collapsed ? 'Mở rộng' : 'Thu gọn';
+  document.getElementById('collapse').querySelector('.cic').innerHTML = S.collapsed ? I.chevR : I.chevL;
+  const cnt = S.inboxUnread || 0;
+  const b = document.getElementById('inbox-count');
+  b.style.display = cnt ? 'flex' : 'none';
+  b.textContent = cnt > 9 ? '9+' : cnt;
+}
+window.rmUpdate = s => { S = s; applyTheme(); render(); };
+window.rmInbox = () => {};
+
+// ===== tương tác sidebar =====
+document.getElementById('accounts').addEventListener('click', e => {
+  const menu = e.target.closest('.menu-btn');
+  if (menu) { e.stopPropagation(); post({ cmd: 'open-account', id: +menu.dataset.menu }); return; }
+  const r = e.target.closest('.row');
+  if (r) post({ cmd: 'activate', id: +r.dataset.id });
+});
+// Chuột phải mở cài đặt tài khoản — ở dải thu gọn không có nút ••• nào để bấm.
+document.getElementById('accounts').addEventListener('contextmenu', e => {
+  const r = e.target.closest('.row');
+  if (!r) return;
+  e.preventDefault();
+  post({ cmd: 'open-account', id: +r.dataset.id });
+});
+document.getElementById('ws-add').addEventListener('click', () => post({ cmd: 'open-workspace' }));
+document.getElementById('ws-btn').addEventListener('click', () => post({ cmd: 'open-workspace' }));
+function toggleSidebar() {
+  S.collapsed = !S.collapsed;
+  post({ cmd: 'sidebar-toggle', collapsed: S.collapsed });
+  render();
+}
+document.getElementById('collapse').addEventListener('click', toggleSidebar);
+document.getElementById('collapse-head').addEventListener('click', toggleSidebar);
+
+document.getElementById('settings').addEventListener('click', () => post({ cmd: 'open-settings' }));
+document.getElementById('inbox-btn').addEventListener('click', () => post({ cmd: 'open-inbox' }));
+document.getElementById('add').addEventListener('click', () => post({ cmd: 'open-picker' }));
+
+
+
+
+post({ cmd: 'ui-ready' });
+</script>
+</body>
+</html>
