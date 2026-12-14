@@ -405,6 +405,16 @@ fn main() {
                 ipc::handle_menu(&mut app, tag);
             }
             Event::UserEvent(Ev::TrayToggle) => {
+                // Windows: cửa sổ thu nhỏ xuống taskbar vẫn is_visible() == true,
+                // nên "Hiện/Ẩn" trên tray lại ẩn hẳn nó thay vì đưa lên. Thu nhỏ
+                // thì coi như đang ẩn: khôi phục.
+                #[cfg(target_os = "windows")]
+                if app.window.is_minimized() {
+                    app.window.set_visible(true);
+                    app.window.set_minimized(false);
+                    app.window.set_focus();
+                    return;
+                }
                 let v = !app.window.is_visible();
                 app.window.set_visible(v);
                 if v {
@@ -439,7 +449,15 @@ fn main() {
                 app.save();
                 *control_flow = ControlFlow::Exit;
             }
-            Event::WindowEvent { event: WindowEvent::Resized(_), .. } => {
+            Event::WindowEvent { event: WindowEvent::Resized(_size), .. } => {
+                // Windows: thu nhỏ cửa sổ bắn Resized(0x0). Ép mọi webview về
+                // 1x1 rồi phóng lại khi khôi phục làm trang chat reflow — mất
+                // vị trí cuộn, Zalo/Messenger nhảy về cuối. Bỏ qua lần này;
+                // khôi phục sẽ có Resized với kích thước thật.
+                #[cfg(target_os = "windows")]
+                if _size.width == 0 || _size.height == 0 {
+                    return;
+                }
                 webviews::relayout(&app.window, &app.ui, &app.webviews, app.p.sidebar_collapsed);
                 platform::resize_vibrancy(&app.window, app.p.sidebar_collapsed);
                 app.relayout_overlay();

@@ -832,8 +832,12 @@ pub fn build_modal(
         .with_bounds(modal_rect(window, kind, collapsed))
         .with_accept_first_mouse(true)
         .with_initialization_script(PLATFORM_JS);
+    // KHÔNG chèn SOLID_UI_CSS ở đây: modal là lớp phủ trong suốt toàn cửa sổ
+    // (.modal-bg tự vẽ lớp mờ, empty/lock tự vẽ nền). modal.html cũng định
+    // nghĩa --sheet nên tô đặc html/body sẽ biến mọi sheet thành tấm nền
+    // đặc che kín sidebar + trang account phía sau.
     #[cfg(not(target_os = "macos"))]
-    let builder = builder.with_initialization_script(SOLID_UI_CSS).with_initialization_script(KEYS_JS);
+    let builder = builder.with_initialization_script(KEYS_JS);
     attach(builder, window, Layer::Top)
 }
 
