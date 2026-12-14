@@ -23,7 +23,9 @@ pub fn set_appearance(window: &tao::window::Window, mode: &str) {
     use tao::platform::windows::WindowExtWindows;
     use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
     use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::WindowsAndMessaging::SetWindowPos;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+    };
 
     let dark = match mode {
         "light" => false,
@@ -60,8 +62,18 @@ pub fn set_appearance(window: &tao::window::Window, mode: &str) {
             &val as *const _ as *const _,
             std::mem::size_of::<windows::core::BOOL>() as u32,
         );
-        // Nhiều bản Windows chỉ áp dụng sau một lần set position.
-        let _ = SetWindowPos(hwnd, None, 0, 0, 0, 0, Default::default());
+        // Nhiều bản Windows chỉ áp dụng sau một lần set position. Bắt buộc
+        // giữ nguyên hình học (NOMOVE|NOSIZE) — thiếu cờ thì lệnh này kéo
+        // cửa sổ về 0x0 ở góc (0,0) và app mở lên "không thấy chạy".
+        let _ = SetWindowPos(
+            hwnd,
+            None,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE,
+        );
     }
 }
 

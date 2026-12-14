@@ -23,6 +23,22 @@ use tao::event_loop::{ControlFlow, EventLoop, EventLoopProxy};
 #[cfg(target_os = "macos")]
 use tao::platform::macos::WindowBuilderExtMacOS;
 use tao::window::{Window, WindowBuilder};
+
+/// Báo lỗi dựng UI rồi thoát: thiếu WebView2 Runtime (Windows) / WebKitGTK
+/// hỏng (Linux) — báo rõ thay vì tắt im lặng. Dùng chung cho lần thử đầu và
+/// lần thử lại sau khi dọn webview mồ côi.
+fn ui_fatal(e: wry::Error) -> ! {
+    #[cfg(not(target_os = "macos"))]
+    let _ = rfd::MessageDialog::new()
+        .set_title("RMChat không khởi động được")
+        .set_level(rfd::MessageLevel::Error)
+        .set_description(format!(
+            "Không tạo được trình duyệt nhúng: {e}\n\nWindows: cài Microsoft Edge WebView2 Runtime.\nLinux: cài libwebkit2gtk-4.1."
+        ))
+        .show();
+    eprintln!("[rmchat] không dựng được UI: {e}");
+    std::process::exit(1);
+}
 use wry::{WebContext, WebView};
 
 /// Số đang hiện trên badge thanh tác vụ/dock (Windows/Linux), tránh gọi lại khi không đổi.
@@ -194,20 +210,20 @@ fn main() {
     let mut ui_ctx = webviews::ui_context();
     let ui = match webviews::build_ui(&window, &proxy, boot.sidebar_collapsed, &mut ui_ctx) {
         Ok(ui) => ui,
-        Err(e) => {
-            // Thiếu WebView2 Runtime (Windows) / WebKitGTK hỏng (Linux): báo rõ
-            // thay vì tắt im lặng.
-            #[cfg(not(target_os = "macos"))]
-            let _ = rfd::MessageDialog::new()
-                .set_title("RMChat không khởi động được")
-                .set_level(rfd::MessageLevel::Error)
-                .set_description(format!(
-                    "Không tạo được trình duyệt nhúng: {e}\n\nWindows: cài Microsoft Edge WebView2 Runtime.\nLinux: cài libwebkit2gtk-4.1."
-                ))
-                .show();
-            eprintln!("[rmchat] không dựng được UI: {e}");
-            std::process::exit(1);
+        // Windows: webview mồ côi của instance chết còn giữ khóa user data
+        // folder (0x800700AA) — dọn rồi thử lại đúng một lần trước khi báo
+        // lỗi thật (không có nhánh này người dùng phải mở Task Manager thủ công).
+        #[cfg(target_os = "windows")]
+        Err(e) if webviews::is_lock_error(&e) => {
+            webviews::kill_orphan_webviews();
+            std::thread::sleep(std::time::Duration::from_millis(600));
+            ui_ctx = webviews::ui_context();
+            match webviews::build_ui(&window, &proxy, boot.sidebar_collapsed, &mut ui_ctx) {
+                Ok(ui) => ui,
+                Err(e) => ui_fatal(e),
+            }
         }
+        Err(e) => ui_fatal(e),
     };
 
     let p = boot;

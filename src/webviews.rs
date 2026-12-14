@@ -219,6 +219,40 @@ pub fn ui_context() -> WebContext {
     }
 }
 
+/// Windows: nhận diện lỗi khóa user data folder của WebView2 — 0x800700AA
+/// "resource is in use" (ERROR_BUSY): thư mục phiên đang bị một process giữ,
+/// thường là webview mồ côi của instance đã chết (host bị taskkill /F hay
+/// crash) chưa nhả khóa.
+#[cfg(target_os = "windows")]
+pub fn is_lock_error(e: &wry::Error) -> bool {
+    // Display của WebView2 error chứa "code: HRESULT(0x800700AA)".
+    format!("{e}").contains("0x800700AA")
+}
+
+/// Dọn webview mồ côi giữ khóa webstores (xem is_lock_error): dò msedgewebview2.exe
+/// có --user-data-dir nằm trong webstores của app rồi kết thúc chúng. Khớp đúng
+/// thư mục của RMChat nên không đụng webview của ứng dụng khác (Widgets,
+/// Outlook…). Chạy bằng PowerShell -EncodedCommand để khỏi lo quoting đường
+/// dẫn; chỉ gọi sau lỗi khóa, không chạy thường trực.
+#[cfg(target_os = "windows")]
+pub fn kill_orphan_webviews() {
+    use base64::Engine as _;
+    use std::os::windows::process::CommandExt;
+    let root = crate::state::webstores_dir().to_string_lossy().replace('\'', "");
+    let ps = format!(
+        "Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | \
+         Where-Object {{ $_.CommandLine -like '*--user-data-dir=*{root}*' }} | \
+         ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}"
+    );
+    let encoded = base64::engine::general_purpose::STANDARD
+        .encode(ps.encode_utf16().flat_map(|u| u.to_le_bytes()).collect::<Vec<u8>>());
+    let _ = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-EncodedCommand", &encoded])
+        // CREATE_NO_WINDOW: không nháy cửa sổ console khi dọn dẹp.
+        .creation_flags(0x0800_0000)
+        .output();
+}
+
 #[cfg(not(target_os = "macos"))]
 fn store_hex(store: [u8; 16]) -> String {
     store.iter().map(|b| format!("{b:02x}")).collect()

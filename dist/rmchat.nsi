@@ -4,7 +4,7 @@
 ; gỡ qua Uninstall.exe (dữ liệu người dùng trong %APPDATA%\rmchat giữ lại).
 
 !define APPNAME "RMChat"
-!define VERSION "0.5.2"
+!define VERSION "0.5.3"
 !define UNINSTKEY "RMChat"
 
 Name "${APPNAME} ${VERSION}"
@@ -15,7 +15,7 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 Unicode true
 
-VIProductVersion "0.5.2.0"
+VIProductVersion "0.5.3.0"
 VIAddVersionKey /LANG=1033 ProductName "${APPNAME}"
 VIAddVersionKey /LANG=1033 FileDescription "${APPNAME} Setup"
 VIAddVersionKey /LANG=1033 ProductVersion "${VERSION}"
