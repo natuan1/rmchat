@@ -325,7 +325,62 @@
   } catch (e) {}
   try { window.addEventListener('beforeunload', () => post({ type: 'leaving' }), true); } catch (e) {}
 
-  // ---------- 6. Cổng cho app gọi vào ----------
+  // ---------- 6. Dán ảnh từ clipboard hệ thống (Linux + macOS) ----------
+  // WebKitGTK và WKWebView nhúng (khác Safari) đều KHÔNG đưa ảnh clipboard hệ
+  // thống vào trang: sự kiện paste có clipboardData không chứa file nào (đo
+  // thực tế: WebKitGTK 2.50 trả types=[] hoàn toàn; navigator.clipboard.read()
+  // cũng bị chặn NotAllowedError). Thành ra không trang chat nào dán được ảnh
+  // bằng Ctrl+V/⌘V. Cầu nối: paste không kèm ảnh và không có text thật →
+  // nhờ app đọc ảnh qua clipboard hệ thống rồi gọi
+  // __rmchatShim.pasteImage(base64) để phát lại sự kiện paste tự dựng có
+  // File image/png (ClipboardEvent với clipboardData khởi tạo hoạt động;
+  // isTrusted=false nhưng các trang chat không kiểm tra). Ở mọi frame để
+  // hỗ trợ ô soạn thảo trong iframe (Gmail): khung chính sẽ chuyển tiếp.
+  // Windows/WebView2 native dán ảnh tốt: CFG.clipboardBridge chỉ bật ở 2 nền
+  // tảng trên nên toàn khối này là dead code trên Windows.
+  const firePaste = b64 => {
+    try {
+      const ael = document.activeElement;
+      // Ô soạn thảo nằm trong iframe con (Gmail lồng tới 2 cấp): chuyển tiếp
+      // xuống khung đang giữ focus; shim ở khung đó nhận 'message' rồi lặp lại.
+      if (ael && ael.tagName === 'IFRAME' && ael.contentWindow) {
+        ael.contentWindow.postMessage({ __rmchatPaste: b64 }, '*');
+        return 'forwarded';
+      }
+      const bin = atob(b64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      const dt = new DataTransfer();
+      dt.items.add(new File([arr], 'image.png', { type: 'image/png' }));
+      const el = document.activeElement || document.body;
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+      return 'dispatched';
+    } catch (e) { return 'error'; }
+  };
+  if (CFG.clipboardBridge) {
+    document.addEventListener('paste', e => {
+      try {
+        const dt = e.clipboardData;
+        if (!dt) return;
+        if (dt.files && dt.files.length > 0) return; // engine đã kèm ảnh (nếu có)
+        const types = dt.types ? Array.from(dt.types) : [];
+        if (types.indexOf('text/plain') !== -1) return; // dán chữ thật → native
+        // Không file, không text: clipboard chỉ có ảnh (chụp màn hình,
+        // "Copy image" — có thể kèm text/html junk) hoặc trống → nhờ app
+        // đọc ảnh hộ rồi phát lại paste tự dựng.
+        e.preventDefault();
+        post({ type: 'paste-clip-image' });
+      } catch (err) {}
+    }, true);
+    // App trả ảnh vào khung chính (evaluate_script); chuyển tiếp sang khung
+    // con đang giữ focus nếu ô soạn thảo nằm trong iframe.
+    window.addEventListener('message', e => {
+      const b64 = e && e.data && e.data.__rmchatPaste;
+      if (typeof b64 === 'string' && b64) firePaste(b64);
+    });
+  }
+
+  // ---------- 7. Cổng cho app gọi vào ----------
   Object.defineProperty(window, '__rmchatShim', { value: {
     click(id) {
       const e = store.get(id); if (!e) return 'gone';
@@ -335,6 +390,10 @@
       return 'no-handler';
     },
     arrived(id) { const e = store.get(id); return !!(e && e.kind === 'sw-message' && telegramChatOf(e.payload) && location.hash.replace(/^#/, '').split('_')[0] === telegramChatOf(e.payload)); },
+    pasteImage(b64) {
+      if (!b64) return 'no-image';
+      try { return firePaste(b64); } catch (e) { return 'error'; }
+    },
     reloadTo(id) {
       const e = store.get(id);
       const c = e && e.kind === 'sw-message' ? telegramChatOf(e.payload) : '';

@@ -494,6 +494,10 @@ fn page_config(svc: Option<&Service>, acc: &Account) -> String {
         "traceSockets": false,
         "standalone": standalone,
         "badgeSelector": badge_selector,
+        // WebKitGTK và WKWebView nhúng không đẩy ảnh clipboard hệ thống vào
+        // trang: shim bật cầu nối dán ảnh (clipboard.rs) ở Linux + macOS.
+        // Windows/WebView2 native tốt nên không bật.
+        "clipboardBridge": cfg!(any(target_os = "linux", target_os = "macos")),
     });
     if let Some(list) = list {
         cfg["list"] = serde_json::json!({

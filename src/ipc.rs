@@ -330,6 +330,12 @@ fn handle_ui(app: &mut App, msg: Value) {
 
 fn handle_page(app: &mut App, id: u32, msg: Value) {
     let Some(kind) = msg.get("type").and_then(|v| v.as_str()).map(|s| s.to_string()) else { return };
+    // Cầu nối dán ảnh clipboard (Linux): shim nhờ app đọc hộ ảnh qua GTK.
+    // Không cần metadata account, xử lý trước bước tra account bên dưới.
+    if kind == "paste-clip-image" {
+        crate::clipboard::bridge(app, id);
+        return;
+    }
     let account_meta = app.p.accounts.iter().find(|a| a.id == id).map(|a| {
         (a.label.clone(), a.service.clone(), a.settings.notifications, a.settings.sound, a.settings.read_names)
     });

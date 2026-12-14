@@ -5,6 +5,7 @@
 mod assets;
 mod blocker;
 mod catalog;
+mod clipboard;
 mod history;
 mod ipc;
 #[cfg(target_os = "macos")]
