@@ -478,9 +478,13 @@ fn rmui_handler(_id: wry::WebViewId, request: http::Request<Vec<u8>>) -> http::R
 
 /// CSS đính thêm cho UI trên Windows/Linux: sidebar không có vibrancy macOS
 /// nên nền phải tô đặc bằng --sheet (tự đổi sáng/tối theo data-theme).
+/// Init script chạy trước khi head/documentElement tồn tại — appendChild
+/// ngay lập tức sẽ ném exception và mất style (trước đây sidebar thành
+/// trong suốt, dark mode hiện chữ trắng trên nền trắng cửa sổ) — phải chờ
+/// DOM sẵn sàng rồi mới gắn.
 #[cfg(not(target_os = "macos"))]
 const SOLID_UI_CSS: &str =
-    "(() => { const s = document.createElement('style'); s.textContent = 'html, body { background: var(--sheet) !important; }'; (document.head || document.documentElement).appendChild(s); })(); true";
+    "(() => { const add = () => { const s = document.createElement('style'); s.textContent = 'html, body { background: var(--sheet) !important; }'; (document.head || document.documentElement).appendChild(s); }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add(); })(); true";
 
 /// Webview UI (sidebar), scheme rmui://, nền trong cho vibrancy (macOS) / tô
 /// đặc bằng CSS (Windows/Linux).
