@@ -267,6 +267,26 @@ pub fn setup_menu(proxy: EventLoopProxy<Ev>) {
         acct_item.setSubmenu(Some(&acct_menu));
         main.addItem(&acct_item);
 
+        // Menu Chỉnh sửa: không có menu này thì ⌘C/⌘V/⌘X/⌘Z không tới được
+        // WKWebView (không dán được cả chữ lẫn ảnh). target=None → gửi tới
+        // first responder, tức webview đang focus.
+        let edit_item = NSMenuItem::initWithTitle_action_keyEquivalent(
+            NSMenuItem::alloc(mtm),
+            &NSString::from_str("Chỉnh sửa"),
+            None,
+            &NSString::from_str(""),
+        );
+        let edit_menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Chỉnh sửa"));
+        edit_menu.addItem(&item(mtm, "Hoàn tác", Some(objc2::sel!(undo:)), "z", None, 0));
+        edit_menu.addItem(&item(mtm, "Làm lại", Some(objc2::sel!(redo:)), "Z", None, 0));
+        edit_menu.addItem(&NSMenuItem::separatorItem(mtm));
+        edit_menu.addItem(&item(mtm, "Cắt", Some(objc2::sel!(cut:)), "x", None, 0));
+        edit_menu.addItem(&item(mtm, "Sao chép", Some(objc2::sel!(copy:)), "c", None, 0));
+        edit_menu.addItem(&item(mtm, "Dán", Some(objc2::sel!(paste:)), "v", None, 0));
+        edit_menu.addItem(&item(mtm, "Chọn tất cả", Some(objc2::sel!(selectAll:)), "a", None, 0));
+        edit_item.setSubmenu(Some(&edit_menu));
+        main.addItem(&edit_item);
+
         // Menu Cửa sổ
         let win_item = NSMenuItem::initWithTitle_action_keyEquivalent(
             NSMenuItem::alloc(mtm),

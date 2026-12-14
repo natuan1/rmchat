@@ -84,7 +84,7 @@ fn pixbuf_to_png(px: &gtk::gdk_pixbuf::Pixbuf) -> Option<Vec<u8>> {
 // PNG sẵn; TIFF chuyển PNG qua NSImage → NSBitmapImageRep.
 #[cfg(target_os = "macos")]
 fn read_clipboard_png() -> Option<Vec<u8>> {
-    use objc2::ClassType;
+    use objc2::AnyThread;
     use objc2::runtime::AnyObject;
     use objc2_app_kit::{
         NSBitmapImageFileType, NSBitmapImageRep, NSBitmapImageRepPropertyKey, NSImage,
@@ -95,11 +95,11 @@ fn read_clipboard_png() -> Option<Vec<u8>> {
     let pb = NSPasteboard::generalPasteboard();
 
     // PNG sẵn trong pasteboard ("Copy Image" từ hầu hết trình duyệt).
-    if let Some(data) = pb.dataForType(NSPasteboardTypePNG) {
+    if let Some(data) = pb.dataForType(unsafe { NSPasteboardTypePNG }) {
         return Some(data.to_vec());
     }
     // TIFF (screenshot ⌘⇧4/⌘⇧5, nhiều app macOS) → PNG.
-    let tiff = pb.dataForType(NSPasteboardTypeTIFF)?;
+    let tiff = pb.dataForType(unsafe { NSPasteboardTypeTIFF })?;
     let img = NSImage::initWithData(NSImage::alloc(), &tiff)?;
     let tiff2 = img.TIFFRepresentation()?;
     let rep = NSBitmapImageRep::imageRepWithData(&tiff2)?;
