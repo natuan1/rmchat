@@ -176,6 +176,12 @@ textarea { width:100%; height:80px; font:12px ui-monospace,monospace; resize:ver
 #lockbg input { width:224px; text-align:center; background:rgba(255,255,255,.08); color:#f2f2f4; border:1px solid rgba(255,255,255,.16); }
 #lockbg input::placeholder { color:rgba(242,242,244,.5); }
 #lockbg .err { color:var(--danger); font-size:12px; min-height:16px; }
+/* Lock screen mặc định dựng cho nền tối; ở giao diện sáng đổi cả scrim lẫn
+   input theo palette sáng — không thì chữ trắng trên nền sáng (không đọc được). */
+html[data-theme="light"] #lockbg { color:#1d1d1f; background:rgba(240,240,242,.92); }
+html[data-theme="light"] #lockbg .big { background:linear-gradient(160deg,#e4e4e8,#d8d8dd); color:var(--dim); }
+html[data-theme="light"] #lockbg input { background:rgba(0,0,0,.06); color:#1d1d1f; border:1px solid rgba(0,0,0,.14); }
+html[data-theme="light"] #lockbg input::placeholder { color:rgba(29,29,31,.45); }
 .wlogo { width:58px; height:58px; border-radius:15px; background:linear-gradient(150deg,#0a84ff,#5e5ce6); color:#fff; display:flex; align-items:center; justify-content:center; margin:0 auto 12px; box-shadow:0 8px 24px rgba(10,132,255,.3); }
 .wlogo svg.ic { width:28px; height:28px; stroke-width:1.5; }
 .wdots { display:flex; gap:6px; justify-content:center; margin-bottom:14px; }

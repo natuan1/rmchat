@@ -85,6 +85,29 @@ pub fn set_appearance(window: &tao::window::Window, mode: &str) {
 #[cfg(target_os = "windows")]
 pub const AUMID: &str = "RMChat.RMChat";
 
+/// Gán AUMID cho cả tiến trình (gọi một lần lúc khởi động, trước khi dựng
+/// window/tray). Không có dòng này thì toast mang đúng tên + icon RMChat
+/// (nhờ đăng ký registry bên dưới) nhưng cửa sổ lại mang định danh ngầm theo
+/// đường dẫn exe: taskbar không gộp với shortcut đã pin, badge số chưa đọc
+/// và toast rơi vào hai "app" khác nhau trên thanh tác vụ.
+#[cfg(target_os = "windows")]
+pub fn set_process_aumid() {
+    use windows::core::PCWSTR;
+    use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
+    let wide: Vec<u16> = AUMID
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    unsafe {
+        // Trả S_FALSE nếu đã đặt trước đó — vô hại.
+        let _ = SetCurrentProcessExplicitAppUserModelID(PCWSTR::from_raw(wide.as_ptr()));
+    }
+}
+
+/// Các nền tảng khác: macOS/Linux không dùng AUMID — giữ để gọi mà không cần cfg.
+#[cfg(not(target_os = "windows"))]
+pub fn set_process_aumid() {}
+
 /// Đăng ký AUMID (idempotent, gọi lúc khởi động). Lỗi thì trả false để
 /// notify quay về AUMID PowerShell — có thông báo vẫn hơn không.
 #[cfg(target_os = "windows")]

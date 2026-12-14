@@ -126,6 +126,10 @@ fn other_instance_running() -> Option<std::net::TcpListener> {
 }
 
 fn main() {
+    // Windows: chốt định danh app (AUMID) trước khi dựng window/tray để
+    // toast + badge + taskbar gộp chung một nhóm (xem platform::set_process_aumid).
+    platform::set_process_aumid();
+
     #[cfg(target_os = "linux")]
     linux_gpu_workarounds();
 
